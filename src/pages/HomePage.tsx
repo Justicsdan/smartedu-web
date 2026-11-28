@@ -503,22 +503,11 @@ export default function HomePage() {
               <p className="text-sm text-white/50 leading-relaxed max-w-xs">
                 A secure, multi-tenant school management platform built for Nigerian and international schools.
               </p>
-              <div className="mt-4 space-y-1 text-sm text-white/70">
+              <div className="mt-4 text-sm text-white/70">
                 <p>
                   Email:{' '}
                   <a href="mailto:support@smartedudh.com" className="text-white hover:underline transition">
                     support@smartedudh.com
-                  </a>
-                </p>
-                <p className="text-xs text-white/50">
-                  X:{' '}
-                  <a href="https://x.com/DHMEDIALTD" target="_blank" rel="noopener noreferrer" className="text-white/80 hover:text-white underline-offset-2 hover:underline transition">
-                    @DHMEDIALTD
-                  </a>
-                  {' · '}
-                  Facebook:{' '}
-                  <a href="https://www.facebook.com/DHMEDIALTD" target="_blank" rel="noopener noreferrer" className="text-white/80 hover:text-white underline-offset-2 hover:underline transition">
-                    DH MEDIA LTD
                   </a>
                 </p>
               </div>
