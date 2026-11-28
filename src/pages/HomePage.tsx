@@ -551,20 +551,20 @@ export default function HomePage() {
             <div>
               <h4 className="text-xs font-bold uppercase tracking-wider text-white/40 mb-4">Company</h4>
               <ul className="space-y-2.5">
-                <li><a href="#" className="text-sm text-white/70 hover:text-white transition">About</a></li>
+                <li><a href="#how-it-works" className="text-sm text-white/70 hover:text-white transition">About</a></li>
                 <li><a href="mailto:support@smartedudh.com" className="text-sm text-white/70 hover:text-white transition">Contact</a></li>
-                <li><a href="#" className="text-sm text-white/70 hover:text-white transition">Blog</a></li>
-                <li><a href="#" className="text-sm text-white/70 hover:text-white transition">Careers</a></li>
+                <li><a href="#features" className="text-sm text-white/70 hover:text-white transition">Blog</a></li>
+                <li><a href="mailto:support@smartedudh.com?subject=SmartEdu%20Careers" className="text-sm text-white/70 hover:text-white transition">Careers</a></li>
               </ul>
             </div>
 
             <div>
               <h4 className="text-xs font-bold uppercase tracking-wider text-white/40 mb-4">Legal</h4>
               <ul className="space-y-2.5">
-                <li><a href="#" className="text-sm text-white/70 hover:text-white transition">Privacy</a></li>
-                <li><a href="#" className="text-sm text-white/70 hover:text-white transition">Terms</a></li>
-                <li><a href="#" className="text-sm text-white/70 hover:text-white transition">Security</a></li>
-                <li><a href="#" className="text-sm text-white/70 hover:text-white transition">GDPR</a></li>
+                <li><a href="mailto:support@smartedudh.com?subject=Privacy%20Policy%20Inquiry" className="text-sm text-white/70 hover:text-white transition">Privacy</a></li>
+                <li><a href="mailto:support@smartedudh.com?subject=Terms%20of%20Service%20Inquiry" className="text-sm text-white/70 hover:text-white transition">Terms</a></li>
+                <li><a href="mailto:support@smartedudh.com?subject=Security%20Inquiry" className="text-sm text-white/70 hover:text-white transition">Security</a></li>
+                <li><a href="mailto:support@smartedudh.com?subject=Data%20Protection%20Inquiry" className="text-sm text-white/70 hover:text-white transition">GDPR</a></li>
               </ul>
             </div>
           </div>
