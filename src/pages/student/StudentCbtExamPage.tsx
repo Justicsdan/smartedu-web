@@ -23,6 +23,12 @@ export default function StudentCbtExamPage() {
   const [remainingSeconds, setRemainingSeconds] = useState(0)
   const [submitting, setSubmitting] = useState(false)
   const [submitted, setSubmitted] = useState(false)
+  const [showReview, setShowReview] = useState(false)
+  // Refs to avoid stale closures in setInterval
+  const questionsRef = useRef<any[]>([])
+  const answersRef = useRef<Record<string, string>>({})
+  const submittedRef = useRef(false)
+  const submittingRef = useRef(false)
   const [result, setResult] = useState<any>(null)
   const [showNavGrid, setShowNavGrid] = useState(false)
   const [showSubmitConfirm, setShowSubmitConfirm] = useState(false)
@@ -34,6 +40,12 @@ export default function StudentCbtExamPage() {
     startExam()
     return () => { if (timerRef.current) clearInterval(timerRef.current) }
   }, [examId])
+
+  // Keep refs in sync with state (avoids stale closures in setInterval)
+  useEffect(() => { questionsRef.current = questions }, [questions])
+  useEffect(() => { answersRef.current = answers }, [answers])
+  useEffect(() => { submittedRef.current = submitted }, [submitted])
+  useEffect(() => { submittingRef.current = submitting }, [submitting])
 
   const startExam = async () => {
     try {
@@ -88,28 +100,53 @@ export default function StudentCbtExamPage() {
   }
 
   const autoSubmit = async () => {
-    if (submitted || submitting) return
-    if (Object.keys(answers).length > 0) {
+    if (submittedRef.current || submittingRef.current) return
+    const currentAnswers = answersRef.current
+    if (Object.keys(currentAnswers).length > 0) {
       await submitExam(true)
     } else {
+      // Even with no answers, compute result with all questions as skipped
+      const currentQuestions = questionsRef.current
+      let totalMarks = 0
+      let unanswered = 0
+      for (const q of currentQuestions) {
+        const total = Number(q.marks) || 1
+        totalMarks += total
+        unanswered++
+      }
+      if (timerRef.current) clearInterval(timerRef.current)
+      setResult({ score: 0, total_marks: totalMarks, correct: 0, wrong: 0, unanswered })
       setSubmitted(true)
-      setError('Time expired with no answers submitted.')
+      // Save the attempt with 0 score but correct total_marks
+      dbProxy.from('cbt_attempts').insert({
+        school_id: schoolId, exam_id: examId, student_id: studentId,
+        answers: currentAnswers, score: 0, total_marks: totalMarks,
+        time_started: startTimeRef.current.toISOString(),
+        time_submitted: new Date().toISOString(),
+        is_submitted: true, attempt_number: 1,
+      }).then(({ error }) => { if (error) console.error('Save failed:', error) })
+        .catch((e) => console.error('Save error:', e))
     }
   }
 
   const submitExam = async (auto = false) => {
-    if (submitting || submitted) return
+    if (submittingRef.current || submittedRef.current) return
     setSubmitting(true)
+    submittingRef.current = true
     setShowSubmitConfirm(false)
+
+    // Use refs to get the latest questions + answers (avoids stale closure)
+    const currentQuestions = questionsRef.current
+    const currentAnswers = answersRef.current
 
     let score = 0
     let totalMarks = 0
     let correct = 0, wrong = 0, unanswered = 0
 
-    for (const q of questions) {
+    for (const q of currentQuestions) {
       const total = Number(q.marks) || 1
       totalMarks += total
-      const ans = answers[q.id]
+      const ans = currentAnswers[q.id]
       if (!ans || !ans.trim()) { unanswered++ }
       else if (isBlankQuestion(q)) {
         if (isFillBlankCorrect(ans, q)) { score += total; correct++ }
@@ -180,7 +217,8 @@ export default function StudentCbtExamPage() {
           </div>
           <h1 className="text-3xl font-bold tracking-tight bg-gradient-to-r from-slate-900 via-slate-800 to-slate-700 bg-clip-text text-transparent">Exam Submitted!</h1>
           <p className="text-slate-500 text-center mt-3 max-w-sm">Your result will be available once published by your teacher.</p>
-          <button onClick={() => navigate('/dashboard/student/cbt')} className="mt-8 px-8 py-3 rounded-xl bg-gradient-to-r from-blue-600 to-cyan-600 text-white font-semibold shadow-lg shadow-blue-500/30 hover:-translate-y-0.5 transition-all">Back to Exams</button>
+          <button onClick={() => setShowReview(true)} className="mt-8 px-8 py-3 rounded-xl bg-gradient-to-r from-blue-600 to-cyan-600 text-white font-semibold shadow-lg shadow-blue-500/30 hover:-translate-y-0.5 transition-all">Review Answers</button>
+          <button onClick={() => navigate('/dashboard/student/cbt')} className="mt-4 px-6 py-3 rounded-xl bg-gradient-to-r from-blue-600 to-cyan-600 text-white font-semibold shadow-lg shadow-blue-500/30 hover:-translate-y-0.5 transition-all">Back to Exams</button>
         </div>
       )
     }
@@ -213,7 +251,8 @@ export default function StudentCbtExamPage() {
             </div>
           </div>
         </div>
-        <button onClick={() => navigate('/dashboard/student/cbt')} className="mt-8 px-8 py-3 rounded-xl bg-gradient-to-r from-blue-600 to-cyan-600 text-white font-semibold shadow-lg shadow-blue-500/30 hover:-translate-y-0.5 transition-all">Back to Exams</button>
+        <button onClick={() => setShowReview(true)} className="mt-8 px-8 py-3 rounded-xl bg-gradient-to-r from-blue-600 to-cyan-600 text-white font-semibold shadow-lg shadow-blue-500/30 hover:-translate-y-0.5 transition-all">Review Answers</button>
+          <button onClick={() => navigate('/dashboard/student/cbt')} className="mt-4 px-6 py-3 rounded-xl bg-gradient-to-r from-blue-600 to-cyan-600 text-white font-semibold shadow-lg shadow-blue-500/30 hover:-translate-y-0.5 transition-all">Back to Exams</button>
       </div>
     )
   }
@@ -334,6 +373,68 @@ export default function StudentCbtExamPage() {
           </button>
         </div>
       </div>
+
+      {/* Review Answers modal */}
+      {showReview && submitted && (
+        <div className="fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-50 flex items-center justify-center p-4" onClick={() => setShowReview(false)}>
+          <div className="bg-white rounded-2xl shadow-xl max-w-3xl w-full max-h-[90vh] overflow-y-auto" onClick={e => e.stopPropagation()}>
+            <div className="flex items-center justify-between p-5 border-b border-gray-100 sticky top-0 bg-white z-10">
+              <h2 className="text-lg font-bold text-gray-800">Review Answers</h2>
+              <button onClick={() => setShowReview(false)} className="text-gray-400 hover:text-gray-600 text-xl leading-none">&times;</button>
+            </div>
+            <div className="p-5 space-y-3">
+              {questionsRef.current.map((q, i) => {
+                const studentAns = answersRef.current[q.id] || ''
+                const isFillBlank = isBlankQuestion(q)
+                const isCorrect = isFillBlank
+                  ? !!(studentAns && isFillBlankCorrect(studentAns, q))
+                  : !!(studentAns && studentAns.toLowerCase() === (q.correct_option || '').toLowerCase())
+                const isUnanswered = !studentAns || !studentAns.trim()
+                return (
+                  <div key={q.id} className={`p-3 rounded-xl border ${isUnanswered ? 'bg-slate-50 border-slate-200' : isCorrect ? 'bg-emerald-50 border-emerald-200' : 'bg-red-50 border-red-200'}`}>
+                    <div className="flex items-start gap-2 mb-2">
+                      <span className="text-xs font-bold text-slate-400 flex-shrink-0">Q{i + 1}</span>
+                      <p className="text-sm font-medium text-slate-900 flex-1">{q.question_text}</p>
+                      <span className={`text-[10px] font-bold px-2 py-0.5 rounded-full ${isUnanswered ? 'bg-slate-200 text-slate-600' : isCorrect ? 'bg-emerald-200 text-emerald-700' : 'bg-red-200 text-red-700'}`}>
+                        {isUnanswered ? 'SKIPPED' : isCorrect ? 'CORRECT' : 'WRONG'}
+                      </span>
+                    </div>
+                    {isFillBlank ? (
+                      <div className="space-y-1.5 text-xs ml-6">
+                        <p className="text-slate-700"><span className="font-bold">Your answer:</span> <span className={isUnanswered ? 'italic text-slate-400' : ''}>{isUnanswered ? '(not answered)' : studentAns}</span></p>
+                        <p className="text-emerald-700"><span className="font-bold">Correct answer:</span> {q.correct_answer || '—'}</p>
+                        {q.accepted_answers && Array.isArray(q.accepted_answers) && q.accepted_answers.length > 0 && (
+                          <p className="text-slate-500 text-[11px]">Also accepted: {q.accepted_answers.join(', ')}</p>
+                        )}
+                      </div>
+                    ) : (
+                      <div className="space-y-1 ml-6">
+                        {['a', 'b', 'c', 'd'].map(opt => {
+                          const val = (q as any)['option_' + opt]
+                          if (!val) return null
+                          const isStudentAns = studentAns.toLowerCase() === opt
+                          const isCorrectAns = (q.correct_option || '').toLowerCase() === opt
+                          return (
+                            <div key={opt} className={`text-xs px-2 py-1 rounded ${isCorrectAns ? 'bg-emerald-200 text-emerald-800 font-bold' : isStudentAns ? 'bg-red-200 text-red-800' : 'bg-white text-slate-600'}`}>
+                              <span className="font-bold uppercase">{opt}.</span> {val}
+                              {isCorrectAns && ' ✓'}
+                              {isStudentAns && !isCorrectAns && ' (your answer)'}
+                            </div>
+                          )
+                        })}
+                        {isUnanswered && <p className="text-xs italic text-slate-400">(not answered)</p>}
+                      </div>
+                    )}
+                  </div>
+                )
+              })}
+            </div>
+            <div className="flex items-center justify-end p-5 border-t border-gray-100 sticky bottom-0 bg-white">
+              <button onClick={() => setShowReview(false)} className="px-4 py-2 text-sm font-medium text-gray-600 hover:bg-gray-50 rounded-lg">Close</button>
+            </div>
+          </div>
+        </div>
+      )}
 
       {/* Submit confirmation */}
       {showSubmitConfirm && (
