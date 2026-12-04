@@ -62,6 +62,21 @@ function needsRegen(secret: string, isTeacher: boolean): boolean {
 }
 
 // Mirrors Flutter username generator
+function makeUniqueUsername(item: any, isTeacher: boolean, existingUsernames: Set<string>): string {
+  const fn = (item.first_name || '').toString().toLowerCase().replace(/[^a-z]/g, '')
+  const ln = (item.last_name || '').toString().toLowerCase().replace(/[^a-z]/g, '')
+  const idPart = (item.staff_id || item.admission_no || '').toString().toLowerCase().replace(/[^a-z0-9]/g, '').slice(-4)
+  const base = [fn, ln].filter(Boolean).join('.') || (isTeacher ? 'lec' : 'stu')
+  let candidate = existingUsernames.has(base) && idPart ? `${base}.${idPart}` : base
+  let n = 2
+  while (existingUsernames.has(candidate)) {
+    candidate = `${base}${n}`
+    n += 1
+  }
+  existingUsernames.add(candidate)
+  return candidate
+}
+
 function makeUsername(item: any, isTeacher: boolean): string {
   const fn = (item.first_name || '').toString().toLowerCase().replace(/[^a-z]/g, '')
   const ln = (item.last_name || '').toString().toLowerCase().replace(/[^a-z]/g, '')
@@ -84,6 +99,7 @@ export default function CredentialsPage() {
   const { user } = useAuth()
   const schoolId = user?.id || ''
 
+  const isTertiary = typeof window !== 'undefined' && window.location.pathname.startsWith('/dashboard/tertiary')
   const [tab, setTab] = useState<Tab>('teachers')
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
@@ -173,7 +189,7 @@ export default function CredentialsPage() {
         updates.pin = secret
       }
       if (!item.username) {
-        updates.username = makeUsername(item, isTeacher)
+        updates.username = makeUniqueUsername(item, isTeacher, new Set([...teachers.map((t: any) => (t.username || '').toLowerCase()), ...students.map((s: any) => (s.username || '').toLowerCase())]))
       }
       const { error } = await dbProxy
         .from(isTeacher ? 'teachers' : 'students')
@@ -214,7 +230,7 @@ export default function CredentialsPage() {
     try {
       for (const it of missing) {
         const updates: Record<string, string> = {
-          username: makeUsername(it, isTeacher),
+          username: makeUniqueUsername(it, isTeacher, new Set([...teachers.map((t: any) => (t.username || '').toLowerCase()), ...students.map((s: any) => (s.username || '').toLowerCase())])),
         }
         if (isTeacher) {
           updates.password = generateStrongPassword()
@@ -234,7 +250,7 @@ export default function CredentialsPage() {
         .order('first_name')
       if (isTeacher) setTeachers((fresh || []) as Teacher[])
       else setStudents((fresh || []) as Student[])
-      setSuccessMsg(`Generated credentials for ${missing.length} ${isTeacher ? 'teacher(s)' : 'student(s)'}`)
+      setSuccessMsg(`Generated credentials for ${missing.length} ${isTeacher ? (isTertiary ? 'lecturer(s)' : 'teacher(s)') : 'student(s)'}`)
     } catch (e: any) {
       setError(e.message || 'Bulk generate failed')
     } finally {
@@ -324,7 +340,7 @@ export default function CredentialsPage() {
       {/* Tabs */}
       <div className="flex gap-1 bg-white/90 backdrop-blur-sm rounded-xl shadow-lg shadow-slate-200/40 border border-slate-200/60 p-1">
         <button onClick={() => setTab('teachers')} className={`flex-1 py-2 rounded-lg text-sm font-medium transition ${tab === 'teachers' ? 'bg-slate-900 text-white shadow-sm' : 'text-slate-600 hover:bg-slate-50'}`}>
-          Teachers ({teachers.length})
+          {isTertiary ? `Lecturers (${teachers.length})` : `Teachers (${teachers.length})`}
         </button>
         <button onClick={() => setTab('students')} className={`flex-1 py-2 rounded-lg text-sm font-medium transition ${tab === 'students' ? 'bg-slate-900 text-white shadow-sm' : 'text-slate-600 hover:bg-slate-50'}`}>
           Students ({students.length})
@@ -359,13 +375,13 @@ export default function CredentialsPage() {
           <input
             value={search}
             onChange={e => setSearch(e.target.value)}
-            placeholder={`Search ${tab === 'teachers' ? 'teachers' : 'students'}...`}
+            placeholder={`Search ${tab === 'teachers' ? (isTertiary ? 'lecturers' : 'teachers') : 'students'}...`}
             className="w-full pl-9 pr-3 py-2 border border-slate-200 rounded-lg text-sm text-slate-900 focus:border-cyan-500 focus:ring-2 focus:ring-cyan-100 outline-none transition"
           />
         </div>
         {tab === 'students' && (
           <select value={classFilter} onChange={e => setClassFilter(e.target.value)} className="px-3 py-2 border border-slate-200 rounded-lg text-sm text-slate-900 focus:border-cyan-500 focus:ring-2 focus:ring-cyan-100 outline-none transition">
-            <option value="">All Classes</option>
+            <option value="">{isTertiary ? 'All Cohorts' : 'All Classes'}</option>
             {classes.map(c => <option key={c.id} value={c.id}>{c.name}{c.section ? ` (${c.section})` : ''}</option>)}
           </select>
         )}
@@ -394,9 +410,9 @@ export default function CredentialsPage() {
                 <th className="text-left text-[11px] font-bold text-slate-500 uppercase tracking-wider px-4 py-3">#</th>
                 <th className="text-left text-[11px] font-bold text-slate-500 uppercase tracking-wider px-4 py-3">Name</th>
                 {tab === 'teachers' ? (
-                  <th className="text-left text-[11px] font-bold text-slate-500 uppercase tracking-wider px-4 py-3">Staff ID</th>
+                  <th className="text-left text-[11px] font-bold text-slate-500 uppercase tracking-wider px-4 py-3">{isTertiary ? 'Staff ID' : 'Staff ID'}</th>
                 ) : (
-                  <th className="text-left text-[11px] font-bold text-slate-500 uppercase tracking-wider px-4 py-3">Admission No</th>
+                  <th className="text-left text-[11px] font-bold text-slate-500 uppercase tracking-wider px-4 py-3">{isTertiary ? 'Matric No' : 'Admission No'}</th>
                 )}
                 <th className="text-left text-[11px] font-bold text-slate-500 uppercase tracking-wider px-4 py-3">Username</th>
                 <th className="text-left text-[11px] font-bold text-slate-500 uppercase tracking-wider px-4 py-3">{tab === 'teachers' ? 'Password' : 'PIN'}</th>
@@ -411,7 +427,7 @@ export default function CredentialsPage() {
                     <div className="w-16 h-16 mx-auto bg-slate-50 rounded-full flex items-center justify-center mb-3">
                       {tab === 'teachers' ? <GraduationCap className="w-8 h-8 text-gray-300" /> : <Users className="w-8 h-8 text-gray-300" />}
                     </div>
-                    <p className="text-slate-400 text-sm">{search ? 'No matches found.' : `No ${tab === 'teachers' ? 'teachers' : 'students'} registered.`}</p>
+                    <p className="text-slate-400 text-sm">{search ? 'No matches found.' : `No ${tab === 'teachers' ? (isTertiary ? 'lecturers' : 'teachers') : 'students'} registered.`}</p>
                   </td>
                 </tr>
               ) : (

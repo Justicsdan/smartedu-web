@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback } from 'react'
+import { useState, useEffect, useCallback, useMemo } from 'react'
 import { dbProxy } from '../../lib/dbProxy'
 import { useAuth } from '../../contexts/AuthContext'
 import {
@@ -148,8 +148,40 @@ export default function UniStudentDashboard() {
     }
   })()
 
+  const dashboardDisplayItems = useMemo(() => {
+  const safeResults = Array.isArray(results) ? results : []
+  const safeEnrollments = Array.isArray(enrollments) ? enrollments : []
+  const safeCourses = Array.isArray(courses) ? courses : []
+  const resultCourseIds = new Set(safeResults.map((r: any) => r?.course_id))
+  const pendingFromEnrollments = safeEnrollments
+  .filter((e: any) => e && !resultCourseIds.has(e.course_id))
+  .map((e: any) => {
+  const c = safeCourses.find((crs: any) => crs?.id === e.course_id)
+  return {
+  id: `enr-${e.id}`,
+  course_id: e.course_id,
+  semester_id: e.semester_id,
+  programme_type: c?.programme_type,
+  total_score: null,
+  grade: '-',
+  grade_point: 0,
+  _pendingEnrollment: true,
+  }
+  })
+  return [...safeResults, ...pendingFromEnrollments]
+  }, [results, enrollments, courses])
+
   if (loading) {
-    return (
+    const dashboardIjmbPoints = results.reduce((sum: number, r: any) => {
+const course = courses.find((c: any) => c.id === r.course_id)
+const isIjmb = getRowProgramme(r, course) === 'ijmb'
+if (!isIjmb || r.total_score == null) return sum
+const scoreNum = Number(r.total_score)
+if (Number.isNaN(scoreNum)) return sum
+return sum + computeIjmbSubjectPoints(scoreNum).points
+}, 0)
+
+  return (
       <div className="flex items-center justify-center min-h-[60vh] bg-gradient-to-br from-slate-50 via-white to-violet-50/30">
         <div className="flex flex-col items-center gap-4">
           <div className="w-14 h-14 border-4 border-violet-500 border-t-transparent rounded-full animate-spin shadow-lg shadow-violet-500/20" />
@@ -269,7 +301,7 @@ export default function UniStudentDashboard() {
           </div>
         </div>
         <div className="px-5 py-3">
-          {results.length === 0 ? (
+          {dashboardDisplayItems.length === 0 ? (
             <div className="py-8 text-center">
               <div className="w-12 h-12 mx-auto rounded-2xl bg-slate-100 flex items-center justify-center mb-3">
                 <FileText size={20} className="text-slate-400" />
@@ -278,7 +310,7 @@ export default function UniStudentDashboard() {
             </div>
           ) : (
             <div className="divide-y divide-slate-100">
-              {results.slice(0, 8).map((r, i) => {
+              {dashboardDisplayItems.slice(0, 8).map((r, i) => {
                 const course = courses.find(c => c.id === r.course_id)
                 const name = course ? `${course.course_code} — ${course.course_title}` : 'Unknown Course'
                 const pType = getRowProgramme(r, course)

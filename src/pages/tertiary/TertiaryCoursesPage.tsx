@@ -42,6 +42,7 @@ export default function TertiaryCoursesPage() {
   const [success, setSuccess] = useState('')
   const [courses, setCourses] = useState<any[]>([])
   const [semesters, setSemesters] = useState<any[]>([])
+  const [teachers, setTeachers] = useState<any[]>([])
   const [search, setSearch] = useState('')
   const [levelFilter, setLevelFilter] = useState('all')
   const [programmeFilter, setProgrammeFilter] = useState<'all' | ProgrammeType>('all')
@@ -58,28 +59,113 @@ export default function TertiaryCoursesPage() {
     setTimeout(() => setSuccess(''), 3000)
   }
 
-  const load = useCallback(async () => {
-    if (!schoolId) {
-      setLoading(false)
-      setError('Your session has no school ID. Please log out and log in again.')
-      return
+  const assignLecturer = async (courseId: string, lecturerId: string) => {
+setBusy(true)
+setError('')
+try {
+  const val = lecturerId || null
+  let courseUpdated = false
+  let lastCourseErr: any = null
+
+  const resLecturer = await dbProxy
+    .from('uni_courses')
+    .update({ lecturer_id: val })
+    .eq('id', courseId)
+
+  if (!resLecturer?.error) {
+    courseUpdated = true
+  } else {
+    lastCourseErr = resLecturer.error
+    const resTeacher = await dbProxy
+      .from('uni_courses')
+      .update({ teacher_id: val })
+      .eq('id', courseId)
+    if (!resTeacher?.error) {
+      courseUpdated = true
+      lastCourseErr = null
+    } else {
+      lastCourseErr = resTeacher.error
     }
-    setLoading(true); setError('')
-    try {
-      const [cRes, sRes] = await Promise.all([
-        dbProxy.from('uni_courses').select('*').eq('school_id', schoolId).order('course_code'),
-        dbProxy.from('uni_semesters').select('*').eq('school_id', schoolId).order('created_at', { ascending: false }),
-      ])
-      if (cRes.error) throw cRes.error
-      if (sRes.error) throw sRes.error
-      setCourses(cRes.data || [])
-      setSemesters(sRes.data || [])
-    } catch (e: any) {
-      setError(e?.message || 'Failed to load')
-    } finally {
-      setLoading(false)
+  }
+
+  let mappingSyncFailed = false
+  const { error: delErr } = await dbProxy
+    .from('uni_course_lecturers')
+    .delete()
+    .eq('course_id', courseId)
+    .eq('school_id', schoolId)
+  if (delErr) mappingSyncFailed = true
+
+  if (!delErr && lecturerId) {
+    const courseObj = courses.find((item) => item.id === courseId)
+    const semesterIdVal = courseObj?.semester_id || semesters[0]?.id || null
+    const { error: insErr } = await dbProxy
+      .from('uni_course_lecturers')
+      .insert({
+        school_id: schoolId,
+        course_id: courseId,
+        lecturer_id: lecturerId,
+        semester_id: semesterIdVal,
+      })
+    if (insErr) mappingSyncFailed = true
+  }
+
+  if (!courseUpdated && mappingSyncFailed && lastCourseErr) {
+    throw lastCourseErr
+  }
+
+  await load()
+  if (mappingSyncFailed) {
+    setError('Saved on course, but uni_course_lecturers sync returned a proxy error.')
+  } else {
+    flash(lecturerId ? 'Lecturer assigned' : 'Lecturer unassigned')
+  }
+} catch (e: any) {
+  setError(e?.message || 'Failed to assign lecturer')
+} finally {
+  setBusy(false)
+}
+}
+
+const load = useCallback(async () => {
+if (!schoolId) {
+  setLoading(false)
+  setError('Your session has no school ID. Please log out and log in again.')
+  return
+}
+setLoading(true); setError('')
+try {
+  const [cRes, sRes, tRes, lRes] = await Promise.all([
+    dbProxy.from('uni_courses').select('*').eq('school_id', schoolId).order('course_code'),
+    dbProxy.from('uni_semesters').select('*').eq('school_id', schoolId).order('created_at', { ascending: false }),
+    dbProxy.from('teachers').select('id, first_name, last_name, staff_id').eq('school_id', schoolId).order('first_name'),
+    dbProxy.from('uni_course_lecturers').select('course_id, lecturer_id').eq('school_id', schoolId),
+  ])
+  if (cRes.error) throw cRes.error
+  if (sRes.error) throw sRes.error
+  if (tRes.error) throw tRes.error
+
+  const linkByCourse: Record<string, string> = {}
+  for (const row of lRes?.data || []) {
+    if (row.course_id && row.lecturer_id && !linkByCourse[row.course_id]) {
+      linkByCourse[row.course_id] = row.lecturer_id
     }
-  }, [schoolId])
+  }
+
+  const enrichedCourses = (cRes.data || []).map((course: any) => ({
+    ...course,
+    assigned_lecturer_id: course.lecturer_id || course.teacher_id || linkByCourse[course.id] || '',
+  }))
+
+  setCourses(enrichedCourses)
+  setSemesters(sRes.data || [])
+  setTeachers(tRes.data || [])
+} catch (e: any) {
+  setError(e?.message || 'Failed to load')
+} finally {
+  setLoading(false)
+}
+}, [schoolId])
 
   useEffect(() => { load() }, [load])
 
@@ -399,6 +485,7 @@ export default function TertiaryCoursesPage() {
                       <th className="py-3 px-4">Units</th>
                       <th className="py-3 px-4">Level</th>
                       <th className="py-3 px-4">Semester</th>
+                      <th className="py-3 px-4">Lecturer</th>
                       <th className="py-3 px-4 text-right">Actions</th>
                     </tr>
                   </thead>
@@ -419,6 +506,21 @@ export default function TertiaryCoursesPage() {
                           <td className="py-3 px-4">{isIjmbCourse ? <span className="text-slate-400">—</span> : c.credit_units}</td>
                           <td className="py-3 px-4">{c.level}</td>
                           <td className="py-3 px-4 capitalize">{c.semester_type}</td>
+                          <td className="py-3 px-4">
+                            <select
+                              value={c.assigned_lecturer_id || c.lecturer_id || c.teacher_id || ''}
+                              onChange={e => assignLecturer(c.id, e.target.value)}
+                              disabled={busy}
+                              className="px-2 py-1.5 rounded-lg border border-slate-200 text-xs text-slate-700 focus:border-violet-500 focus:ring-2 focus:ring-violet-100 outline-none transition min-w-[140px]"
+                            >
+                              <option value="">— Unassigned —</option>
+                              {teachers.map(t => (
+                                <option key={t.id} value={t.id}>
+                                  {t.first_name} {t.last_name}{t.staff_id ? ` (${t.staff_id})` : ''}
+                                </option>
+                              ))}
+                            </select>
+                          </td>
                           <td className="py-3 px-4 text-right whitespace-nowrap">
                             <button onClick={() => openEditCourse(c)} className="px-2.5 py-1.5 rounded-lg text-xs font-semibold text-violet-700 hover:bg-violet-50">Edit</button>
                             <button onClick={() => deleteCourse(c)} disabled={busy} className="ml-1 p-1.5 rounded-lg text-slate-400 hover:text-red-600 hover:bg-red-50"><Trash2 size={15} /></button>
@@ -514,4 +616,37 @@ export default function TertiaryCoursesPage() {
       )}
     </div>
   )
+}
+
+
+// Multi-lecturer assignment helpers for uni_course_lecturers
+async function fetchCourseLecturersList(dbProxyClient: any, schoolIdVal: string) {
+  const { data, error } = await dbProxyClient
+    .from('uni_course_lecturers')
+    .select('id, school_id, course_id, lecturer_id, semester_id')
+    .eq('school_id', schoolIdVal);
+  return error ? [] : (data || []);
+}
+
+async function addCourseLecturerMapping(
+  dbProxyClient: any,
+  schoolIdVal: string,
+  courseIdVal: string,
+  lecturerIdVal: string,
+  semesterIdVal: string | null = null
+) {
+  return dbProxyClient.from('uni_course_lecturers').insert({
+    school_id: schoolIdVal,
+    course_id: courseIdVal,
+    lecturer_id: lecturerIdVal,
+    semester_id: semesterIdVal,
+  });
+}
+
+async function removeCourseLecturerMapping(dbProxyClient: any, schoolIdVal: string, assignmentIdVal: string) {
+  return dbProxyClient
+    .from('uni_course_lecturers')
+    .delete()
+    .eq('id', assignmentIdVal)
+    .eq('school_id', schoolIdVal);
 }

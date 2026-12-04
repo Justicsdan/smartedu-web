@@ -83,7 +83,8 @@ export default function TertiaryLecturerDashboard() {
     try {
       const [coursesRes, enrollRes] = await Promise.all([
         dbProxy.from('uni_courses').select('*').eq('school_id', schoolId).order('course_code'),
-        dbProxy.from('uni_enrollments').select('id, course_id, student_id, status').eq('school_id', schoolId),
+        dbProxy.from('uni_enrollments').select('id, course_id, student_id, semester_id, status').eq('school_id', schoolId),
+        dbProxy.from('uni_course_lecturers').select('course_id, semester_id').eq('school_id', schoolId),
       ])
       if (coursesRes?.error) throw coursesRes.error
       if (enrollRes?.error) throw enrollRes.error

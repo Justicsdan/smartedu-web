@@ -45,7 +45,7 @@ const ADMIN_ONLY_STRIP = ['admin_password'];
 // ─── Tables with school_id column ───
 
 const SCHOOL_SCOPED_TABLES = [
-  'uni_semesters', 'uni_courses', 'uni_enrollments', 'uni_results', 'uni_profiles', 'higher_institution_settings', 'uni_programmes',
+  'uni_semesters', 'uni_courses', 'uni_enrollments', 'uni_course_lecturers', 'uni_results', 'uni_profiles', 'higher_institution_settings', 'uni_programmes', 'uni_faculties', 'uni_departments',
   'live_classes',
   'live_classes',
   'students', 'teachers', 'classes', 'subjects', 'class_subjects',
@@ -96,10 +96,13 @@ const WHITELIST: Record<string, Record<string, string[]>> = {
     uni_semesters: ['select', 'insert', 'update', 'delete'],
     uni_courses: ['select', 'insert', 'update', 'delete'],
     uni_enrollments: ['select', 'insert', 'update', 'delete'],
+    uni_course_lecturers: ['select', 'insert', 'update', 'delete'],
     uni_results: ['select', 'insert', 'update', 'delete'],
     uni_profiles: ['select', 'insert', 'update', 'delete'],
     higher_institution_settings: ['select', 'insert', 'update'],
     uni_programmes: ['select', 'insert', 'update', 'delete'],
+    uni_faculties: ['select', 'insert', 'update', 'delete'],
+    uni_departments: ['select', 'insert', 'update', 'delete'],
       live_classes: ['select','insert','update','delete'],
     schools: ['select', 'update'],
     students: ['select', 'insert', 'update'],
@@ -160,6 +163,7 @@ const WHITELIST: Record<string, Record<string, string[]>> = {
     assignment_submissions: ['select', 'insert'],
     ace_pace_scores: ['select', 'insert', 'update'],
     ace_term_reports: ['select', 'insert', 'update'],    lesson_plans: ['select', 'insert', 'update', 'delete'],
+    uni_course_lecturers: ['select'],
   },
   student: {
     uni_semesters: ['select'],
@@ -196,6 +200,7 @@ const WHITELIST: Record<string, Record<string, string[]>> = {
     ace_pace_scores: ['select'],
     ace_term_reports: ['select'],
     announcements: ['select'],
+    higher_institution_settings: ['select'],
   },
 };
 

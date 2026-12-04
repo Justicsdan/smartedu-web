@@ -49,7 +49,17 @@ function toBandRow(b: GradeBand): BandRow {
 
 export default function TertiaryProgrammesPage() {
   const { user } = useAuth() as { user: any }
-  const schoolId: string = user?.school_id || user?.schoolId || ''
+  const schoolId: string = (() => {
+const direct = user?.school_id || user?.schoolId || user?.id || ''
+if (direct) return String(direct).trim()
+try {
+  const raw = localStorage.getItem('smartedu_user')
+  const parsed = raw ? JSON.parse(raw) : null
+  return String(parsed?.school_id || parsed?.schoolId || parsed?.id || '').trim()
+} catch {
+  return ''
+}
+})()
 
   const [loading, setLoading] = useState(true)
   const [busy, setBusy] = useState(false)
@@ -234,9 +244,38 @@ export default function TertiaryProgrammesPage() {
         is_active: form.is_active,
         updated_at: new Date().toISOString(),
       }
-      const res = editingId
-        ? await dbProxy.from('uni_programmes').update(payload).eq('id', editingId)
-        : await dbProxy.from('uni_programmes').insert({ ...payload, school_id: schoolId })
+const cleanUuidPayload = (obj: Record<string, any>) =>
+  Object.fromEntries(
+    Object.entries(obj).map(([k, v]) => [k, v === '' ? null : v])
+  )
+
+      if (!editingId && !schoolId) {
+    throw new Error('Missing school ID on session. Please sign out and sign in again.')
+  }
+  const cleanPayload = Object.fromEntries(
+    Object.entries(payload).map(([k, v]) => [k, v === '' ? null : v])
+  )
+  const res = editingId
+        ? await dbProxy.from('uni_programmes').update(cleanUuidPayload(payload)).eq('id', editingId)
+        : await (async () => {
+        const uuidRe = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
+        let targetSchoolId = (schoolId || '').trim()
+        if (!uuidRe.test(targetSchoolId)) {
+          try {
+            const raw = localStorage.getItem('smartedu_user')
+            const parsed = raw ? JSON.parse(raw) : null
+            const fallback = String(parsed?.school_id || parsed?.schoolId || parsed?.id || '').trim()
+            if (uuidRe.test(fallback)) targetSchoolId = fallback
+          } catch {}
+        }
+        if (!uuidRe.test(targetSchoolId)) {
+          throw new Error(`Invalid school UUID ("${targetSchoolId}"). Please sign out and sign in again.`)
+        }
+        const cleaned: Record<string, any> = cleanUuidPayload(payload)
+    delete cleaned.updated_at
+    if (cleaned.classification == null) delete cleaned.classification
+    return dbProxy.from('uni_programmes').insert({ ...cleaned, school_id: targetSchoolId })
+      })()
       if (res.error) throw res.error
       flash(editingId ? 'Programme updated' : 'Programme created')
       setShowForm(false); setEditingId(null)
@@ -291,6 +330,11 @@ export default function TertiaryProgrammesPage() {
   if (loading) {
     return (
       <div className="flex items-center justify-center min-h-[60vh]">
+      <div className="hidden print:block px-5 py-3 border-b border-slate-200 text-xs text-slate-700 bg-white mb-4">
+    <div className="font-bold text-sm text-slate-900">Tertiary Programmes Directory</div>
+    <div>Printed: {new Date().toLocaleDateString()} · Total Programmes: {programmes.length}</div>
+  </div>
+
         <div className="flex flex-col items-center gap-3">
           <div className="w-12 h-12 border-4 border-violet-500 border-t-transparent rounded-full animate-spin" />
           <span className="text-sm font-semibold text-slate-700">Loading programmes...</span>
@@ -306,7 +350,14 @@ export default function TertiaryProgrammesPage() {
           <h1 className="text-2xl font-bold bg-gradient-to-r from-violet-700 to-purple-600 bg-clip-text text-transparent">Programmes</h1>
           <p className="text-sm text-slate-500 mt-1">Each programme has its own grading scale, classification and rules.</p>
         </div>
-        <button onClick={openNew} className={primaryBtn}><Plus size={16} /> New Programme</button>
+                  <button
+        type="button"
+        onClick={() => window.print()}
+        className="print:hidden px-3.5 py-2 rounded-xl border border-slate-200 bg-white text-slate-700 text-sm font-semibold hover:bg-slate-50 transition"
+      >
+        Print List
+      </button>
+<button onClick={openNew} className={primaryBtn}><Plus size={16} /> New Programme</button>
       </div>
 
       {error && (

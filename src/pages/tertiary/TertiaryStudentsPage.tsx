@@ -18,6 +18,7 @@ export default function TertiaryStudentsPage() {
   const [success, setSuccess] = useState('')
   const [students, setStudents] = useState<any[]>([])
   const [profiles, setProfiles] = useState<any[]>([])
+  const [programmes, setProgrammes] = useState<any[]>([])
   const [courses, setCourses] = useState<any[]>([])
   const [enrollments, setEnrollments] = useState<any[]>([])
   const [results, setResults] = useState<any[]>([])
@@ -28,7 +29,7 @@ export default function TertiaryStudentsPage() {
     first_name: '', last_name: '', middle_name: '',
     admission_no: '', gender: 'male',
     programme_type: 'degree' as ProgrammeType,
-    matric_number: '', faculty: '', department: '', current_level: 100,
+    programme_id: '', matric_number: '', faculty: '', department: '', current_level: 100,
     parent_phone: '', parent_email: '',
   })
 
@@ -36,15 +37,17 @@ export default function TertiaryStudentsPage() {
     if (!schoolId) { setError('No school ID'); setLoading(false); return }
     setLoading(true); setError('')
     try {
-      const [stuRes, profRes, crsRes, enrRes, resRes] = await Promise.all([
+      const [stuRes, profRes, crsRes, enrRes, resRes, progRes] = await Promise.all([
         dbProxy.from('students').select('id, school_id, first_name, last_name, middle_name, admission_no, gender, is_active, parent_phone, parent_email, programme_type').eq('school_id', schoolId).order('first_name'),
         dbProxy.from('uni_profiles').select('*').eq('school_id', schoolId),
         dbProxy.from('uni_courses').select('id, course_code, course_title, credit_units, level, programme_type').eq('school_id', schoolId).order('course_code'),
         dbProxy.from('uni_enrollments').select('id, student_id, course_id, status').eq('school_id', schoolId).eq('status', 'registered'),
         dbProxy.from('uni_results').select('student_id, course_id, total_score, grade_point, quality_points, is_published, programme_type').eq('school_id', schoolId),
+        dbProxy.from('uni_programmes').select('id, name, code, award_type').eq('school_id', schoolId).order('name'),
       ])
       setStudents(stuRes.data || [])
       setProfiles(profRes.data || [])
+      setProgrammes(progRes.data || [])
       setCourses(crsRes.data || [])
       setEnrollments(enrRes.data || [])
       setResults(resRes.data || [])
@@ -57,7 +60,17 @@ export default function TertiaryStudentsPage() {
 
   useEffect(() => { load() }, [load])
 
+  const [selectedStudentIds, setSelectedStudentIds] = useState<string[]>([])
+  const toggleSelectStudent = (id: string) => {
+    setSelectedStudentIds(prev => prev.includes(id) ? prev.filter(x => x !== id) : [...prev, id])
+  }
   const profileFor = (studentId: string) => profiles.find(p => p.student_id === studentId)
+  const programmeNameFor = (studentId: string) => {
+    const prof = profileFor(studentId)
+    if (!prof?.programme_id) return null
+    const found = programmes.find((pr: any) => pr.id === prof.programme_id)
+    return found ? `${found.name}${found.code ? ` (${found.code})` : ''}` : 'Assigned Programme'
+  }
   const studentProgrammeFor = (studentId: string): ProgrammeType => {
     const prof = profileFor(studentId)
     const stu = students.find(s => s.id === studentId)
@@ -118,7 +131,7 @@ export default function TertiaryStudentsPage() {
       first_name: '', last_name: '', middle_name: '',
       admission_no: '', gender: 'male',
       programme_type: 'degree',
-      matric_number: '', faculty: '', department: '', current_level: 100,
+      programme_id: '', matric_number: '', faculty: '', department: '', current_level: 100,
       parent_phone: '', parent_email: '',
     })
     setShowForm(true)
@@ -135,6 +148,7 @@ export default function TertiaryStudentsPage() {
       admission_no: s.admission_no || '',
       gender: (s.gender || 'male').toLowerCase(),
       programme_type: pType,
+      programme_id: prof?.programme_id || '',
       matric_number: prof?.matric_number || '',
       faculty: prof?.faculty || '',
       department: prof?.department || '',
@@ -182,6 +196,7 @@ export default function TertiaryStudentsPage() {
     const levelNum = Number(form.current_level) || 100
     const profilePayload = {
       matric_number: matricNo,
+      programme_id: form.programme_id || null,
       faculty: facultyVal,
       department: departmentVal,
       current_level: levelNum,
@@ -359,7 +374,10 @@ export default function TertiaryStudentsPage() {
             </div>
             <div>
               <label className="block text-xs font-semibold text-slate-600 mb-1">Department</label>
-              <input value={form.department} onChange={e => setForm({ ...form, department: e.target.value })} className="w-full px-3 py-2 rounded-lg border border-slate-200 text-sm" />
+              <input list="tertiary-student-departments" value={form.department} onChange={e => setForm({ ...form, department: e.target.value })} className="w-full px-3 py-2 rounded-lg border border-slate-200 text-sm" />
+          <datalist id="tertiary-student-departments">
+            {departmentOptions.map(d => (<option key={d} value={d} />))}
+          </datalist>
             </div>
           </div>
           <div className="flex justify-end gap-2">
@@ -439,6 +457,14 @@ export default function TertiaryStudentsPage() {
               return (
                 <div key={s.id} className="flex items-center justify-between gap-3 px-5 py-3 hover:bg-slate-50/50 transition">
                   <div className="flex items-center gap-3 min-w-0">
+                    
+                  <input
+                    type="checkbox"
+                    checked={selectedStudentIds.includes(s.id)}
+                    onChange={() => toggleSelectStudent(s.id)}
+                    aria-label={`Select ${s.first_name || ''} ${s.last_name || ''}`}
+                    className="h-4 w-4 rounded border-slate-300 text-violet-600 focus:ring-violet-500 shrink-0"
+                  />
                     <div className="w-9 h-9 rounded-full bg-violet-100 text-violet-700 font-bold text-xs flex items-center justify-center shrink-0">
                       {(s.first_name?.[0] || '') + (s.last_name?.[0] || '')}
                     </div>
@@ -451,6 +477,9 @@ export default function TertiaryStudentsPage() {
                           pType === 'ijmb' ? 'bg-amber-100 text-amber-800' : 'bg-slate-100 text-slate-600'
                         }`}>
                           {pType === 'ijmb' ? 'IJMB' : 'Degree'}
+                        </span>
+                        <span className="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-violet-50 text-violet-700 border border-violet-200">
+                          {programmeNameFor(s.id) || 'Unassigned'}
                         </span>
                       </div>
                       <div className="text-xs text-slate-500 truncate">

@@ -2,8 +2,9 @@ import { useState, useEffect, useCallback } from 'react'
 import { dbProxy } from '../../lib/dbProxy'
 import { useAuth } from '../../contexts/AuthContext'
 import { getClassOfDegree, computeIjmbSubjectPoints } from '../../utils/tertiaryGrading'
+import { printTertiaryResultSlip } from '../../lib/printTertiaryResultSlip'
 import type { ProgrammeType } from '../../utils/tertiaryGrading'
-import { Award, BookOpen, TrendingUp, AlertCircle, FileText } from 'lucide-react'
+import { Award, BookOpen, TrendingUp, AlertCircle, FileText, Printer } from 'lucide-react'
 
 export default function TertiaryStudentResultsPage() {
   const { user } = useAuth() as { user: any }
@@ -18,7 +19,9 @@ export default function TertiaryStudentResultsPage() {
   const [semesters, setSemesters] = useState<any[]>([])
   const [profile, setProfile] = useState<any>(null)
   const [institutionType, setInstitutionType] = useState<string | null>(null)
-  const [instSettings, setInstSettings] = useState<{ program_type?: string; grading_scale?: string } | null>(null)
+  const [schoolInfo, setSchoolInfo] = useState<{ name?: string; school_type?: string; logo_url?: string | null } | null>(null)
+  const [instSettings, setInstSettings] = useState<any>(null)
+  const [passportUrl, setPassportUrl] = useState<string | null>(null)
 
   const load = useCallback(async () => {
     if (!studentId || !schoolId) {
@@ -33,8 +36,9 @@ export default function TertiaryStudentResultsPage() {
         dbProxy.from('uni_courses').select('*').eq('school_id', schoolId),
         dbProxy.from('uni_semesters').select('*').eq('school_id', schoolId),
         dbProxy.from('uni_profiles').select('*').eq('student_id', studentId),
-        dbProxy.from('schools').select('school_type').eq('id', schoolId),
-        dbProxy.from('higher_institution_settings').select('program_type, grading_scale').eq('school_id', schoolId),
+        dbProxy.from('schools').select('name, school_type, logo_url').eq('id', schoolId),
+        dbProxy.from('students').select('passport_url').eq('id', studentId),
+        dbProxy.from('higher_institution_settings').select('*').eq('school_id', schoolId),
       ])
       for (const res of responses) { if (res.error) throw res.error }
       setResults(responses[0].data || [])
@@ -42,10 +46,13 @@ export default function TertiaryStudentResultsPage() {
       setSemesters(responses[2].data || [])
       setProfile((responses[3].data && responses[3].data[0]) || null)
       if (responses[4].data && responses[4].data[0]) {
+        setSchoolInfo(responses[4].data[0])
         setInstitutionType(responses[4].data[0].school_type || 'university')
       }
       if (responses[5]?.data && responses[5].data[0]) {
         setInstSettings(responses[5].data[0])
+      const studentRows = responses[6]?.data || []
+      setPassportUrl(studentRows[0]?.passport_url || null)
       }
     } catch (e: any) {
       setError(e?.message || 'Failed to load results')
@@ -173,7 +180,8 @@ export default function TertiaryStudentResultsPage() {
   })()
 
   if (loading) {
-    return (
+  
+  return (
       <div className="flex items-center justify-center min-h-[60vh]">
         <div className="flex flex-col items-center gap-3">
           <div className="w-12 h-12 border-4 border-violet-500 border-t-transparent rounded-full animate-spin" />
@@ -208,15 +216,39 @@ export default function TertiaryStudentResultsPage() {
 
   return (
     <div className="px-4 sm:px-6 py-6 max-w-5xl mx-auto space-y-5">
-      <div>
-        <h1 className="text-2xl font-bold bg-gradient-to-r from-violet-700 to-purple-600 bg-clip-text text-transparent">My Results</h1>
-        <p className="text-sm text-slate-500 mt-1">
-          {displayName}
-          {profile?.matric_number ? ' | ' + profile.matric_number : ''}
-          {profile?.department ? ' | ' + profile.department : ''}
-          {profile?.current_level ? ' | ' + profile.current_level + ' Level' : ''}
-        </p>
-      </div>
+      <div className="flex flex-wrap items-center justify-between gap-3">
+    <div>
+      <h1 className="text-2xl font-bold bg-gradient-to-r from-violet-700 to-purple-600 bg-clip-text text-transparent">My Results</h1>
+      <p className="text-sm text-slate-500 mt-1">
+        {displayName}
+        {profile?.matric_number ? ' | ' + profile.matric_number : ''}
+        {profile?.department ? ' | ' + profile.department : ''}
+        {profile?.current_level ? ' | ' + profile.current_level + ' Level' : ''}
+      </p>
+    </div>
+    <button
+      type="button"
+      onClick={() => printTertiaryResultSlip({
+        logoUrl: schoolInfo?.logo_url || null,
+        passportUrl: passportUrl,
+        institutionName: schoolInfo?.name || instSettings?.institution_name || instSettings?.school_name || profile?.institution_name || profile?.school_name || user?.school_name || 'Tertiary Institution',
+        institutionType: institutionType,
+        programmeType: studentDefaultProgramme,
+        studentName: displayName,
+        matricNumber: profile?.matric_number,
+        department: profile?.department,
+        level: profile?.current_level,
+        totalUnits: report.totalUnits,
+        totalQP: report.totalQP,
+        totalIjmbPoints: report.totalIjmbPoints,
+        blocks: report.blocks,
+      })}
+      className="print:hidden inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-violet-700 text-white text-sm font-semibold hover:bg-violet-800 transition"
+    >
+      <Printer size={16} />
+      Download Result PDF
+    </button>
+  </div>
 
       {error && (
         <div className="flex items-start gap-3 px-4 py-3 rounded-xl bg-red-50 border border-red-200 text-red-800">

@@ -1,3 +1,4 @@
+import TertiaryDepartmentsPage from './pages/tertiary/TertiaryDepartmentsPage'
 import { lazy, Suspense } from 'react'
 import { BrowserRouter, Routes, Route } from 'react-router-dom'
 import { AuthProvider } from './contexts/AuthContext'
@@ -12,6 +13,7 @@ import SchoolCodeLoginPage from './pages/SchoolCodeLoginPage'
 import SuperAdminLoginPage from './pages/SuperAdminLoginPage'
 
 const TertiaryLayout = lazy(() => import('./layouts/TertiaryLayout'))
+const TertiaryLecturersPage = lazy(() => import('./pages/tertiary/TertiaryLecturersPage'))
 const TertiaryAdminDashboard = lazy(() => import('./pages/tertiary/TertiaryAdminDashboard'))
 const TertiaryLecturerDashboard = lazy(() => import('./pages/tertiary/TertiaryLecturerDashboard'))
 const TertiaryResultsEntry = lazy(() => import('./pages/tertiary/TertiaryResultsEntry'))
@@ -21,6 +23,7 @@ const TertiaryStudentResultsPage = lazy(() => import('./pages/tertiary/TertiaryS
 const TertiaryCoursesPage = lazy(() => import('./pages/tertiary/TertiaryCoursesPage'))
 const TertiaryProgrammesPage = lazy(() => import('./pages/tertiary/TertiaryProgrammesPage'))
 const TertiaryStudentsPage = lazy(() => import('./pages/tertiary/TertiaryStudentsPage'))
+const TertiaryBroadsheetPage = lazy(() => import('./pages/tertiary/TertiaryBroadsheetPage'))
 const TertiaryEnrollmentsPage = lazy(() => import('./pages/tertiary/TertiaryEnrollmentsPage'))
 const TertiarySettingsPage = lazy(() => import('./pages/tertiary/TertiarySettingsPage'))
 const TertiaryLiveLecturesPage = lazy(() => import('./pages/tertiary/TertiaryLiveLecturesPage'))
@@ -125,6 +128,7 @@ function App() {
               <Route path="/dashboard/student" element={<ProtectedRoute allowedRoles={['student']}><StudentLayout /></ProtectedRoute>}>
                 <Route index element={<StudentDashboard />} />
                 <Route path="results" element={<StudentResultsPage />} />
+                <Route path="registration" element={<TertiaryEnrollmentsPage />} />
                 <Route path="assignments" element={<StudentAssignmentsPage />} />
                 <Route path="cbt" element={<StudentCbtPage />} />
                 <Route path="cbt/exam/:examId" element={<StudentCbtExamPage />} />
@@ -160,10 +164,13 @@ function App() {
               </Route>
 
               <Route path="/dashboard/tertiary" element={<TertiaryProtectedRoute allowedRoles={['school_admin', 'teacher', 'student']}><TertiaryLayout /></TertiaryProtectedRoute>}>
+                <Route path="admin/teachers" element={<TertiaryLecturersPage />} />
                 <Route path="admin" element={<TertiaryAdminDashboard />} />
+          <Route path="admin/departments" element={<TertiaryDepartmentsPage />} />
                 <Route path="admin/courses" element={<TertiaryCoursesPage />} />
                 <Route path="admin/programmes" element={<TertiaryProgrammesPage />} />
                 <Route path="admin/students" element={<TertiaryStudentsPage />} />
+                <Route path="admin/broadsheet" element={<TertiaryBroadsheetPage />} />
                 <Route path="admin/enrollments" element={<TertiaryEnrollmentsPage />} />
                 <Route path="admin/results" element={<TertiaryResultsEntry />} />
                 <Route path="admin/publish" element={<TertiaryPublishResultsPage />} />
@@ -182,7 +189,16 @@ function App() {
 
                 <Route path="student" element={<TertiaryStudentDashboard />} />
                 <Route path="student/results" element={<TertiaryStudentResultsPage />} />
-              </Route>
+                <Route path="student/registration" element={<TertiaryEnrollmentsPage />} />
+                <Route path="student/profile" element={<StudentProfilePage />} />
+                <Route path="student/live-lectures" element={<TertiaryLiveLecturesPage />} />
+                <Route path="student/announcements" element={<TertiaryAnnouncementsPage />} />
+                <Route path="student/fees" element={<TertiaryFeesPage />} />
+                <Route path="student/cbt" element={<StudentCbtPage />} />
+                <Route path="student/assignments" element={<StudentAssignmentsPage />} />
+                <Route path="student/complaints" element={<StudentComplaintsPage />} />
+                      <Route path="credentials" element={<CredentialsPage />} />
+</Route>
             </Routes>
           </Suspense>
         </BrowserRouter>

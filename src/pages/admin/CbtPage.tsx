@@ -264,38 +264,59 @@ export default function CbtPage() {
     if (!schoolId) return
     ;(async () => {
       setLoading(true)
+      const errors: string[] = []
+      
+      // Fetch exams (independent)
+      let examsData: any[] = []
       try {
-        const [exRes, cRes, subRes] = await Promise.all([
-          dbProxy.from('cbt_exams')
-            .select('*')
-            .eq('school_id', schoolId)
-            .order('created_at', { ascending: false }),
-          dbProxy.from('classes').select('id, name, tier').eq('school_id', schoolId).order('name'),
-          dbProxy.from('subjects').select('id, name, code').eq('school_id', schoolId).order('name'),
-        ])
-        setExams((exRes.data || []) as Exam[])
+        const exRes = await dbProxy.from('cbt_exams').select('*').eq('school_id', schoolId).order('created_at', { ascending: false })
+        if (exRes.error) throw exRes.error
+        examsData = exRes.data || []
+      } catch (e: any) {
+        errors.push(`Exams: ${e.message}`)
+      }
+      setExams(examsData as Exam[])
+      
+      // Fetch classes (independent)
+      try {
+        const cRes = await dbProxy.from('classes').select('id, name, tier').eq('school_id', schoolId).order('name')
+        if (cRes.error) throw cRes.error
         setClasses(cRes.data || [])
+      } catch (e: any) {
+        errors.push(`Classes: ${e.message}`)
+        setClasses([])
+      }
+      
+      // Fetch subjects (independent)
+      try {
+        const subRes = await dbProxy.from('subjects').select('id, name, code').eq('school_id', schoolId).order('name')
+        if (subRes.error) throw subRes.error
         setSubjects(subRes.data || [])
-
-        // Load attempt counts
-        if ((exRes.data || []).length > 0) {
-          const examIds = (exRes.data || []).map(e => e.id)
-          const { data: attRows } = await dbProxy
-            .from('cbt_attempts')
-            .select('exam_id')
-            .in('exam_id', examIds)
+      } catch (e: any) {
+        errors.push(`Subjects: ${e.message}`)
+        setSubjects([])
+      }
+      
+      // Fetch attempt counts (depends on exams)
+      if (examsData.length > 0) {
+        try {
+          const examIds = examsData.map(e => e.id)
+          const { data: attRows } = await dbProxy.from('cbt_attempts').select('exam_id').in('exam_id', examIds)
           const counts: Record<string, number> = {}
           for (const r of (attRows || [])) {
             const id = r.exam_id as string
             counts[id] = (counts[id] || 0) + 1
           }
           setAttemptCounts(counts)
+        } catch (e: any) {
+          errors.push(`Attempts: ${e.message}`)
         }
-      } catch (e: any) {
-        setError(e.message || 'Failed to load')
-      } finally {
-        setLoading(false)
       }
+      
+      if (errors.length > 0) {
+        setError(errors.join('; '))
+      }
+      setLoading(false)
     })()
   }, [schoolId])
 
@@ -416,12 +437,13 @@ export default function CbtPage() {
       const { data: qs } = await dbProxy.from('cbt_questions')
         .select('*').eq('exam_id', examId).order('question_order', { ascending: true })
       setDetailQuestions((qs || []) as Question[])
-      const { data: ans } = await dbProxy.from('cbt_answers')
-        .select('question_id, selected_option')
-        .eq('attempt_id', attempt.id)
+      // Answers are stored in attempt.answers (JSONB column: { questionId: 'a' | 'photosynthesis' })
       const amap: Record<string, string> = {}
-      for (const r of (ans || [])) {
-        amap[r.question_id] = r.selected_option
+      const attemptAnswers = (attempt as any).answers
+      if (attemptAnswers && typeof attemptAnswers === 'object') {
+        for (const [qid, ans] of Object.entries(attemptAnswers)) {
+          amap[qid] = String(ans)
+        }
       }
       setDetailAnswers(amap)
     } catch (e: any) {

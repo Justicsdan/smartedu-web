@@ -4,7 +4,7 @@ import { useAuth } from '../contexts/AuthContext'
 import { dbProxy } from '../lib/dbProxy'
 import {
   LayoutDashboard, BookOpen, Users, ClipboardList,
-  FileText, Settings, LogOut, GraduationCap, Menu,
+  FileText, FileSpreadsheet, Settings, LogOut, GraduationCap, Menu,
   Video, Megaphone, Wallet, ClipboardCheck,
 } from 'lucide-react'
 
@@ -13,10 +13,13 @@ interface NavItem { label: string; icon: any; path: string }
 const ADMIN_NAV: NavItem[] = [
   { label: 'Dashboard', icon: LayoutDashboard, path: '/dashboard/tertiary/admin' },
   { label: 'Programmes', icon: GraduationCap, path: '/dashboard/tertiary/admin/programmes' },
+  { label: 'Departments', icon: GraduationCap, path: '/dashboard/tertiary/admin/departments' },
   { label: 'Courses', icon: BookOpen, path: '/dashboard/tertiary/admin/courses' },
   { label: 'Students', icon: Users, path: '/dashboard/tertiary/admin/students' },
+  { label: 'Lecturers', icon: GraduationCap, path: '/dashboard/tertiary/admin/teachers' },
   { label: 'Enrollments', icon: ClipboardList, path: '/dashboard/tertiary/admin/enrollments' },
   { label: 'Results', icon: FileText, path: '/dashboard/tertiary/admin/results' },
+  { label: 'Broadsheet', icon: FileSpreadsheet, path: '/dashboard/tertiary/admin/broadsheet' },
   { label: 'Publish Results', icon: FileText, path: '/dashboard/tertiary/admin/publish' },
   { label: 'Live Lectures', icon: Video, path: '/dashboard/tertiary/admin/live-lectures' },
   { label: 'Announcements', icon: Megaphone, path: '/dashboard/tertiary/admin/announcements' },
@@ -30,6 +33,12 @@ const STUDENT_NAV: NavItem[] = [
   { label: 'Dashboard', icon: LayoutDashboard, path: '/dashboard/tertiary/student' },
   { label: 'My Results', icon: FileText, path: '/dashboard/tertiary/student/results' },
   { label: 'Course Registration', icon: ClipboardList, path: '/dashboard/tertiary/student/registration' },
+  { label: 'Live Lectures', icon: Video, path: '/dashboard/tertiary/student/live-lectures' },
+  { label: 'CBT Exams', icon: ClipboardList, path: '/dashboard/tertiary/student/cbt' },
+  { label: 'Assignments', icon: ClipboardList, path: '/dashboard/tertiary/student/assignments' },
+  { label: 'Announcements', icon: Megaphone, path: '/dashboard/tertiary/student/announcements' },
+  { label: 'Fees', icon: Wallet, path: '/dashboard/tertiary/student/fees' },
+  { label: 'Complaints', icon: Megaphone, path: '/dashboard/tertiary/student/complaints' },
   { label: 'Profile', icon: Users, path: '/dashboard/tertiary/student/profile' },
 ]
 
@@ -83,7 +92,7 @@ export default function TertiaryLayout() {
   }
 
   const SidebarContent = (
-    <div className="flex flex-col h-full">
+    <div className="flex flex-col h-full min-h-0">
       <div className="px-5 py-5 border-b border-violet-100">
         <div className="flex items-center gap-2.5">
           <div className="w-9 h-9 rounded-xl bg-gradient-to-br from-violet-600 to-purple-600 flex items-center justify-center shadow-lg shadow-violet-500/30 shrink-0">
@@ -129,14 +138,14 @@ export default function TertiaryLayout() {
 
   return (
     <div className="min-h-screen bg-slate-50 flex">
-      <aside className="hidden md:flex w-64 bg-white border-r border-slate-200 flex-col">
+      <aside className="hidden md:flex w-64 h-screen sticky top-0 bg-white border-r border-slate-200 flex-col min-h-0">
         {SidebarContent}
       </aside>
 
       {mobileOpen && (
         <div className="md:hidden fixed inset-0 z-50 flex">
           <div className="absolute inset-0 bg-slate-900/50" onClick={() => setMobileOpen(false)} />
-          <aside className="relative w-64 bg-white flex flex-col">
+          <aside className="relative w-64 h-full bg-white flex flex-col min-h-0">
             {SidebarContent}
           </aside>
         </div>
