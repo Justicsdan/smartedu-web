@@ -210,7 +210,7 @@ const RPC_WHITELIST: Record<string, string[]> = {
   school_admin: ['compute_term_summaries', 'get_student_credentials', 'get_teacher_credentials'],
   super_admin: ['compute_term_summaries'],
   teacher: [],
-  student: ['get_cbt_questions', 'score_cbt_attempt'],
+  student: ['get_cbt_questions', 'score_cbt_attempt', 'register_courses'],
 };
 
 // ─── JWT helpers ───
@@ -396,6 +396,15 @@ Deno.serve(async (req: Request) => {
       const CREDENTIAL_RPCS = ['get_student_credentials', 'get_teacher_credentials'];
       const isCredRpc = CREDENTIAL_RPCS.includes(rpcName);
       const rpcArgs: Record<string, unknown> = { ...(body.rpcParams ?? {}) };
+      if (rpcName === 'register_courses') {
+        if (role !== 'student' || !payload.school_id) {
+          return new Response(JSON.stringify({ error: 'Not allowed' }), {
+            status: 403, headers: { ...CORS_HEADERS, 'Content-Type': 'application/json' },
+          });
+        }
+        rpcArgs.p_student_id = payload.sub;
+        rpcArgs.p_school_id = payload.school_id;
+      }
       if (isCredRpc) {
         if (!payload.school_id) {
           return new Response(JSON.stringify({ error: 'No school on this session' }), {

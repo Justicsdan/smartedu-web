@@ -5,27 +5,31 @@ import { dbProxy } from '../lib/dbProxy'
 import {
   LayoutDashboard, BookOpen, Users, ClipboardList,
   FileText, FileSpreadsheet, Settings, LogOut, GraduationCap, Menu,
-  Video, Megaphone, Wallet, ClipboardCheck,
+  Video, Megaphone, ClipboardCheck,
 } from 'lucide-react'
 
-interface NavItem { label: string; icon: any; path: string }
+interface NavItem { label: string; icon: any; path: string; heading?: string }
 
 const ADMIN_NAV: NavItem[] = [
   { label: 'Dashboard', icon: LayoutDashboard, path: '/dashboard/tertiary/admin' },
-  { label: 'Programmes', icon: GraduationCap, path: '/dashboard/tertiary/admin/programmes' },
-  { label: 'Departments', icon: GraduationCap, path: '/dashboard/tertiary/admin/departments' },
+  { label: 'Institution setup', heading: 'Institution setup', icon: LayoutDashboard, path: '#institution-setup' },
+  { label: 'Departments', icon: ClipboardList, path: '/dashboard/tertiary/admin/departments' },
+  { label: 'Programmes', icon: ClipboardCheck, path: '/dashboard/tertiary/admin/programmes' },
   { label: 'Courses', icon: BookOpen, path: '/dashboard/tertiary/admin/courses' },
+  { label: 'People', heading: 'People', icon: LayoutDashboard, path: '#people' },
   { label: 'Students', icon: Users, path: '/dashboard/tertiary/admin/students' },
   { label: 'Lecturers', icon: GraduationCap, path: '/dashboard/tertiary/admin/teachers' },
+  { label: 'Academics', heading: 'Academics', icon: LayoutDashboard, path: '#academics' },
   { label: 'Enrollments', icon: ClipboardList, path: '/dashboard/tertiary/admin/enrollments' },
-  { label: 'Results', icon: FileText, path: '/dashboard/tertiary/admin/results' },
+  { label: 'Enter Results', icon: FileText, path: '/dashboard/tertiary/admin/results' },
+  { label: 'Publish Results', icon: ClipboardCheck, path: '/dashboard/tertiary/admin/publish' },
   { label: 'Broadsheet', icon: FileSpreadsheet, path: '/dashboard/tertiary/admin/broadsheet' },
-  { label: 'Publish Results', icon: FileText, path: '/dashboard/tertiary/admin/publish' },
+  { label: 'Exams', icon: FileText, path: '/dashboard/tertiary/admin/exams' },
+  { label: 'Teaching', heading: 'Teaching', icon: LayoutDashboard, path: '#teaching' },
   { label: 'Live Lectures', icon: Video, path: '/dashboard/tertiary/admin/live-lectures' },
   { label: 'Announcements', icon: Megaphone, path: '/dashboard/tertiary/admin/announcements' },
-  { label: 'Exams', icon: FileText, path: '/dashboard/tertiary/admin/exams' },
-  { label: 'Fees', icon: Wallet, path: '/dashboard/tertiary/admin/fees' },
   { label: 'Lecture Plans', icon: ClipboardCheck, path: '/dashboard/tertiary/admin/lesson-plans' },
+  { label: 'System', heading: 'System', icon: LayoutDashboard, path: '#system' },
   { label: 'Settings', icon: Settings, path: '/dashboard/tertiary/admin/settings' },
 ]
 
@@ -37,7 +41,6 @@ const STUDENT_NAV: NavItem[] = [
   { label: 'CBT Exams', icon: ClipboardList, path: '/dashboard/tertiary/student/cbt' },
   { label: 'Assignments', icon: ClipboardList, path: '/dashboard/tertiary/student/assignments' },
   { label: 'Announcements', icon: Megaphone, path: '/dashboard/tertiary/student/announcements' },
-  { label: 'Fees', icon: Wallet, path: '/dashboard/tertiary/student/fees' },
   { label: 'Complaints', icon: Megaphone, path: '/dashboard/tertiary/student/complaints' },
   { label: 'Profile', icon: Users, path: '/dashboard/tertiary/student/profile' },
 ]
@@ -110,6 +113,11 @@ export default function TertiaryLayout() {
       </div>
       <nav className="flex-1 px-3 py-4 space-y-1 overflow-y-auto">
         {nav.map((item) => {
+          if (item.heading) {
+            return (
+              <div key={item.path} className="px-3 pt-4 pb-1 text-[10px] font-bold uppercase tracking-wider text-slate-400">{item.heading}</div>
+            )
+          }
           const Icon = item.icon
           const active = location.pathname === item.path
           return (

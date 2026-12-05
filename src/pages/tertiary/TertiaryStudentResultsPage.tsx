@@ -49,10 +49,12 @@ export default function TertiaryStudentResultsPage() {
         setSchoolInfo(responses[4].data[0])
         setInstitutionType(responses[4].data[0].school_type || 'university')
       }
-      if (responses[5]?.data && responses[5].data[0]) {
-        setInstSettings(responses[5].data[0])
-      const studentRows = responses[6]?.data || []
+      // students query is at index 5 (passport_url)
+      const studentRows = responses[5]?.data || []
       setPassportUrl(studentRows[0]?.passport_url || null)
+      // higher_institution_settings is at index 6
+      if (responses[6]?.data && responses[6].data[0]) {
+        setInstSettings(responses[6].data[0])
       }
     } catch (e: any) {
       setError(e?.message || 'Failed to load results')

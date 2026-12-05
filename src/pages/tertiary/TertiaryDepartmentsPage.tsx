@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback, useMemo } from 'react'
+import React, { useState, useEffect, useCallback, useMemo } from 'react'
 import { dbProxy } from '../../lib/dbProxy'
 import { useAuth } from '../../contexts/AuthContext'
 import { Plus, Trash2, AlertCircle, CheckCircle2, X, Loader2, GraduationCap } from 'lucide-react'
@@ -28,7 +28,7 @@ const ghostBtn = 'inline-flex items-center gap-1.5 px-3 py-2 rounded-xl border-2
 
 export default function TertiaryDepartmentsPage() {
   const { user } = useAuth() as { user: any }
-  const schoolId: string = user?.school_id || user?.schoolId || ''
+  const schoolId: string = user?.school_id || user?.schoolId || (user?.role === 'school_admin' ? user?.id : '') || ''
 
   const [loading, setLoading] = useState(true)
   const [busy, setBusy] = useState(false)
@@ -48,6 +48,7 @@ export default function TertiaryDepartmentsPage() {
   const [search, setSearch] = useState('')
   const [checked, setChecked] = useState<Set<string>>(new Set())
   const [moveTarget, setMoveTarget] = useState('')
+  const [expandedProg, setExpandedProg] = useState<string | null>(null)
   const [showAdd, setShowAdd] = useState<'' | 'faculty' | 'department'>('')
   const [newFaculty, setNewFaculty] = useState('')
   const [newDept, setNewDept] = useState({ name: '', faculty_id: '' })
@@ -149,8 +150,53 @@ export default function TertiaryDepartmentsPage() {
     return c
   }, [rowsByTab])
 
+  // Programme-level lookups (for drill-down in Programmes tab)
+  const programmeCourses = useMemo(() => {
+    const m: Record<string, any[]> = {}
+    for (const c of courses) {
+      const pid = c.programme_id
+      if (pid) {
+        if (!m[pid]) m[pid] = []
+        m[pid].push(c)
+      }
+    }
+    return m
+  }, [courses])
+
+  const programmeStudents = useMemo(() => {
+    const m: Record<string, any[]> = {}
+    for (const p of profiles) {
+      const pid = p.programme_id
+      if (pid) {
+        if (!m[pid]) m[pid] = []
+        const st = studentById[p.student_id]
+        if (st) m[pid].push({ ...st, current_level: p.current_level })
+      }
+    }
+    return m
+  }, [profiles, students])
+
   const countOf = (key: string, t: TabKey) => (counts[key] ? counts[key][t] : 0)
   const totalOf = (key: string) => TABS.reduce((sum, t) => sum + countOf(key, t.key), 0)
+
+  // Faculty-level aggregate counts (sum across all departments under a faculty)
+  const facultyTotals = useMemo(() => {
+    const m: Record<string, { programmes: number; lecturers: number; students: number; courses: number }> = {}
+    for (const f of faculties) {
+      const facDepts = departments.filter((d: any) => d.faculty_id === f.id).map((d: any) => d.id)
+      const facProgs = programmes.filter((p: any) => p.department_id && facDepts.includes(p.department_id))
+      const facStudents = profiles.filter((p: any) => p.department_id && facDepts.includes(p.department_id)).length
+      const facLecturers = teachers.filter((t: any) => t.department_id && facDepts.includes(t.department_id)).length
+      const facCourses = courses.filter((c: any) => c.programme_id && facProgs.some((p: any) => p.id === c.programme_id)).length
+      m[f.id] = { programmes: facProgs.length, lecturers: facLecturers, students: facStudents, courses: facCourses }
+    }
+    return m
+  }, [faculties, departments, programmes, profiles, teachers, courses])
+
+  const facultyTotalOf = (facId: string) => {
+    const s = facultyTotals[facId]
+    return s ? s.programmes + s.lecturers + s.students + s.courses : 0
+  }
 
   const profiledStudentIds = new Set(profiles.map((p: any) => p.student_id))
   const withoutProfile = students.filter((s: any) => !profiledStudentIds.has(s.id)).length
@@ -357,9 +403,16 @@ export default function TertiaryDepartmentsPage() {
             <div key={g.id}>
               <div className="flex items-center justify-between px-2 py-1">
                 <span className="text-[10px] uppercase tracking-wider font-bold text-slate-400">{g.name}</span>
-                {g.faculty && (
-                  <button onClick={() => deleteFaculty(g.faculty)} disabled={busy} title="Delete faculty" className="p-1 rounded text-slate-300 hover:text-red-600"><Trash2 size={12} /></button>
-                )}
+                <div className="flex items-center gap-1.5">
+                  {g.faculty && facultyTotals[g.faculty.id] && (
+                    <span className="text-[9px] text-slate-400 hidden sm:inline">
+                      {facultyTotals[g.faculty.id].programmes}p · {facultyTotals[g.faculty.id].lecturers}l · {facultyTotals[g.faculty.id].students}s
+                    </span>
+                  )}
+                  {g.faculty && (
+                    <button onClick={() => deleteFaculty(g.faculty)} disabled={busy} title="Delete faculty" className="p-1 rounded text-slate-300 hover:text-red-600"><Trash2 size={12} /></button>
+                  )}
+                </div>
               </div>
               {g.depts.length === 0 && <p className="px-2 pb-1 text-xs text-slate-400">No departments</p>}
               {g.depts.map((d: any) => (
@@ -410,7 +463,12 @@ export default function TertiaryDepartmentsPage() {
                 </button>
               ))}
             </div>
-            <input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search..." className={inputCls + ' max-w-xs'} />
+            <div className="flex items-center gap-2">
+              <input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search..." className={inputCls + ' max-w-xs'} />
+              <button onClick={printCurrentList} disabled={visibleRows.length === 0} title="Print this list" className="inline-flex items-center gap-1.5 px-3 py-2.5 rounded-xl bg-violet-50 text-violet-700 border border-violet-200 hover:bg-violet-100 text-sm font-semibold transition-all disabled:opacity-50">
+                <Printer size={14} strokeWidth={2.2} /> Print
+              </button>
+            </div>
           </div>
 
           {checked.size > 0 && (
@@ -427,8 +485,19 @@ export default function TertiaryDepartmentsPage() {
 
           <div className="bg-white rounded-2xl border border-slate-200 shadow-lg shadow-slate-200/40 overflow-hidden">
             {visibleRows.length === 0 ? (
-              <div className="py-14 text-center text-slate-400 text-sm">
-                {departments.length === 0 && selected === 'none' ? 'No departments yet. Add a faculty and a department to begin.' : 'Nothing here.'}
+              <div className="py-14 text-center text-slate-400 text-sm space-y-2">
+                <div>
+                  {departments.length === 0 && selected === 'none'
+                    ? 'No departments yet. Add a faculty and a department to begin.'
+                    : q && countOf(selected, tab) > 0
+                      ? `No matching ${tab} for "${search.trim()}".`
+                      : 'Nothing here.'}
+                </div>
+                {q && (
+                  <button type="button" onClick={() => setSearch('')} className={ghostBtn}>
+                    Clear search
+                  </button>
+                )}
               </div>
             ) : (
               <div className="overflow-x-auto">
@@ -441,10 +510,59 @@ export default function TertiaryDepartmentsPage() {
                   </thead>
                   <tbody className="divide-y divide-slate-100">
                     {visibleRows.map((r) => (
-                      <tr key={r.id} className="hover:bg-violet-50/40">
-                        <td className="py-2.5 px-4"><input type="checkbox" checked={checked.has(r.id)} onChange={() => toggleRow(r.id)} /></td>
-                        {r.cells.map((c, i) => <td key={i} className={'py-2.5 px-4 ' + (i === 0 ? 'font-semibold text-slate-900' : 'text-slate-600')}>{c}</td>)}
-                      </tr>
+                      <React.Fragment key={r.id}>
+                        <tr className="hover:bg-violet-50/40">
+                          <td className="py-2.5 px-4"><input type="checkbox" checked={checked.has(r.id)} onChange={() => toggleRow(r.id)} /></td>
+                          {r.cells.map((c, i) => <td key={i} className={'py-2.5 px-4 ' + (i === 0 ? 'font-semibold text-slate-900' : 'text-slate-600')}>{c}</td>)}
+                          {tab === 'programmes' && (
+                            <td className="py-2.5 px-4 text-right">
+                              <button onClick={() => setExpandedProg(expandedProg === r.id ? null : r.id)} className="text-violet-600 hover:text-violet-700 text-xs font-semibold">
+                                {expandedProg === r.id ? 'Hide' : 'View'}
+                              </button>
+                            </td>
+                          )}
+                        </tr>
+                        {tab === 'programmes' && expandedProg === r.id && (
+                          <tr>
+                            <td colSpan={HEADERS[tab].length + 2} className="p-4 bg-slate-50/60">
+                              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                                <div>
+                                  <p className="text-[10px] font-bold text-slate-500 uppercase tracking-wider mb-2">Courses ({(programmeCourses[r.id] || []).length})</p>
+                                  {(programmeCourses[r.id] || []).length === 0 ? (
+                                    <p className="text-xs text-slate-400 italic">No courses linked to this programme yet.</p>
+                                  ) : (
+                                    <div className="space-y-1">
+                                      {(programmeCourses[r.id] || []).map((c: any) => (
+                                        <div key={c.id} className="flex items-center gap-2 text-xs text-slate-700 px-2 py-1 bg-white rounded border border-slate-100">
+                                          <span className="font-mono font-bold text-violet-700">{c.course_code}</span>
+                                          <span className="flex-1 truncate">{c.course_title}</span>
+                                          <span className="text-slate-400">{c.credit_units || 0}u</span>
+                                        </div>
+                                      ))}
+                                    </div>
+                                  )}
+                                </div>
+                                <div>
+                                  <p className="text-[10px] font-bold text-slate-500 uppercase tracking-wider mb-2">Students ({(programmeStudents[r.id] || []).length})</p>
+                                  {(programmeStudents[r.id] || []).length === 0 ? (
+                                    <p className="text-xs text-slate-400 italic">No students enrolled in this programme yet.</p>
+                                  ) : (
+                                    <div className="space-y-1 max-h-48 overflow-y-auto">
+                                      {(programmeStudents[r.id] || []).map((s: any) => (
+                                        <div key={s.id} className="flex items-center gap-2 text-xs text-slate-700 px-2 py-1 bg-white rounded border border-slate-100">
+                                          <span className="flex-1 truncate">{s.first_name} {s.last_name}</span>
+                                          <span className="text-slate-400 font-mono">{s.admission_no || '-'}</span>
+                                          <span className="text-slate-400">L{s.current_level || '-'}</span>
+                                        </div>
+                                      ))}
+                                    </div>
+                                  )}
+                                </div>
+                              </div>
+                            </td>
+                          </tr>
+                        )}
+                      </React.Fragment>
                     ))}
                   </tbody>
                 </table>

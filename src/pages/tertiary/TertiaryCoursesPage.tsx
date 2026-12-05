@@ -50,6 +50,15 @@ export default function TertiaryCoursesPage() {
   const [showCourseForm, setShowCourseForm] = useState(false)
   const [editingCourseId, setEditingCourseId] = useState<string | null>(null)
   const [courseForm, setCourseForm] = useState({ ...EMPTY_COURSE })
+  const [deptOptions, setDeptOptions] = useState([] as any[])
+  const [progOptions, setProgOptions] = useState([] as any[])
+  const [courseDeptId, setCourseDeptId] = useState('')
+  const [courseProgId, setCourseProgId] = useState('')
+  useEffect(() => {
+    if (!schoolId) return
+    dbProxy.from('uni_departments').select('id, name').eq('school_id', schoolId).order('name').then((r: any) => setDeptOptions(r.data || []))
+    dbProxy.from('uni_programmes').select('id, name').eq('school_id', schoolId).order('name').then((r: any) => setProgOptions(r.data || []))
+  }, [schoolId])
 
   const [showSemForm, setShowSemForm] = useState(false)
   const [semForm, setSemForm] = useState({ ...EMPTY_SEM })
@@ -172,14 +181,14 @@ try {
   // ── Courses ──
   const openNewCourse = () => {
     setEditingCourseId(null)
-    setCourseForm({ ...EMPTY_COURSE })
+    setCourseForm({ ...EMPTY_COURSE }); setCourseDeptId(''); setCourseProgId('')
     setShowCourseForm(true)
     setError('')
   }
 
   const openEditCourse = (c: any) => {
     const pType: ProgrammeType = c.programme_type === 'ijmb' ? 'ijmb' : 'degree'
-    setEditingCourseId(c.id)
+    setEditingCourseId(c.id); setCourseDeptId(c.department_id || ''); setCourseProgId(c.programme_id || '')
     setCourseForm({
       course_code: c.course_code || '',
       course_title: c.course_title || '',
@@ -223,6 +232,8 @@ try {
         level: Number(courseForm.level),
         semester_type: courseForm.semester_type,
         programme_type: pType,
+        department_id: courseDeptId || null,
+        programme_id: courseProgId || null,
       }
       const res = editingCourseId
         ? await dbProxy.from('uni_courses').update(payload).eq('id', editingCourseId)
@@ -456,6 +467,22 @@ try {
                   <select value={courseForm.semester_type} onChange={e => setCourseForm({ ...courseForm, semester_type: e.target.value })} className={inputCls}>
                     <option value="first">First semester</option>
                     <option value="second">Second semester</option>
+                  </select>
+                </div>
+              </div>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div>
+                  <label className={labelCls}>Department (offers the course)</label>
+                  <select value={courseDeptId} onChange={(e) => setCourseDeptId(e.target.value)} className={inputCls}>
+                    <option value="">No department</option>
+                    {deptOptions.map((d: any) => <option key={d.id} value={d.id}>{d.name}</option>)}
+                  </select>
+                </div>
+                <div>
+                  <label className={labelCls}>Programme</label>
+                  <select value={courseProgId} onChange={(e) => setCourseProgId(e.target.value)} className={inputCls}>
+                    <option value="">No programme</option>
+                    {progOptions.map((d: any) => <option key={d.id} value={d.id}>{d.name}</option>)}
                   </select>
                 </div>
               </div>

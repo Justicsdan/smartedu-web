@@ -72,6 +72,14 @@ try {
   const [showForm, setShowForm] = useState(false)
   const [editingId, setEditingId] = useState<string | null>(null)
   const [form, setForm] = useState({ ...EMPTY_FORM })
+  const [deptOptions, setDeptOptions] = useState([] as any[])
+  const [progOptions, setProgOptions] = useState([] as any[])
+  const [progDeptId, setProgDeptId] = useState('')
+  useEffect(() => {
+    if (!schoolId) return
+    dbProxy.from('uni_departments').select('id, name').eq('school_id', schoolId).order('name').then((r: any) => setDeptOptions(r.data || []))
+    dbProxy.from('uni_programmes').select('id, name').eq('school_id', schoolId).order('name').then((r: any) => setProgOptions(r.data || []))
+  }, [schoolId])
   const [bands, setBands] = useState<BandRow[]>([{ ...BLANK_BAND }])
   const [classBands, setClassBands] = useState<ClassRow[]>([])
 
@@ -112,14 +120,14 @@ try {
 
   const openNew = () => {
     setEditingId(null)
-    setForm({ ...EMPTY_FORM })
+    setForm({ ...EMPTY_FORM }); setProgDeptId('')
     setBands([{ ...BLANK_BAND }])
     setClassBands([])
     setShowForm(true); setError('')
   }
 
   const openEdit = (p: any) => {
-    setEditingId(p.id)
+    setEditingId(p.id); setProgDeptId(p.department_id || '')
     const g = p.grading || null
     setForm({
       name: p.name || '', code: p.code || '', award_type: p.award_type || '',
@@ -249,6 +257,7 @@ const cleanUuidPayload = (obj: Record<string, any>) =>
     Object.entries(obj).map(([k, v]) => [k, v === '' ? null : v])
   )
 
+      ;(payload as any).department_id = progDeptId || null
       if (!editingId && !schoolId) {
     throw new Error('Missing school ID on session. Please sign out and sign in again.')
   }
@@ -498,6 +507,13 @@ const cleanUuidPayload = (obj: Record<string, any>) =>
             {classBands.length === 0 && <p className="text-xs text-slate-500">No classification means the award is not classified, for example a certificate.</p>}
           </div>
 
+          <div className="max-w-md">
+            <label className={labelCls}>Department</label>
+            <select value={progDeptId} onChange={(e) => setProgDeptId(e.target.value)} className={inputCls}>
+              <option value="">No department</option>
+              {deptOptions.map((d: any) => <option key={d.id} value={d.id}>{d.name}</option>)}
+            </select>
+          </div>
           <div className="flex gap-2 justify-end">
             <button onClick={() => { setShowForm(false); setEditingId(null) }} className="px-4 py-2.5 rounded-xl text-sm font-semibold text-slate-600 hover:bg-slate-100">Cancel</button>
             <button onClick={save} disabled={busy} className={primaryBtn}>

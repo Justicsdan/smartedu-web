@@ -8,13 +8,20 @@ import {
 
 export default function TertiaryEnrollmentsPage() {
   const { user } = useAuth() as { user: any }
-  const schoolId = user?.school_id || user?.schoolId || user?.id || ''
+  const pathname = typeof window !== 'undefined' ? window.location.pathname : ''
+  const isStudentSelfService =
+    user?.role === 'student' ||
+    (pathname.endsWith('/registration') && !pathname.includes('/admin/'))
+  const studentId = user?.id || user?.student_id || user?.studentId || ''
+  const schoolId = user?.school_id || user?.schoolId || (isStudentSelfService ? '' : user?.id || '')
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
   const [success, setSuccess] = useState('')
   const [semesters, setSemesters] = useState<any[]>([])
   const [courses, setCourses] = useState<any[]>([])
   const [students, setStudents] = useState<any[]>([])
+  const [studentProfile, setStudentProfile] = useState<any>(null)
+  const [myEnrollments, setMyEnrollments] = useState<any[]>([])
   const [enrollments, setEnrollments] = useState<any[]>([])
   const [selectedSemester, setSelectedSemester] = useState('')
   const [selectedCourse, setSelectedCourse] = useState('')
@@ -24,14 +31,24 @@ export default function TertiaryEnrollmentsPage() {
     if (!schoolId) { setError('No school ID'); setLoading(false); return }
     setLoading(true); setError('')
     try {
-      const [semRes, crsRes, stuRes] = await Promise.all([
+      const queries: Promise<any>[] = [
         dbProxy.from('uni_semesters').select('*').eq('school_id', schoolId).order('is_current', { ascending: false }),
         dbProxy.from('uni_courses').select('*').eq('school_id', schoolId).order('course_code'),
         dbProxy.from('students').select('id, first_name, last_name, middle_name, admission_no').eq('school_id', schoolId).order('first_name'),
-      ])
+      ]
+      if (isStudentSelfService && studentId) {
+        queries.push(
+          dbProxy.from('uni_profiles').select('*').eq('student_id', studentId),
+          dbProxy.from('uni_enrollments').select('*').eq('student_id', studentId).eq('status', 'registered'),
+        )
+      }
+      const results = await Promise.all(queries)
+      const [semRes, crsRes, stuRes, profRes, myEnrRes] = results
       setSemesters(semRes.data || [])
       setCourses(crsRes.data || [])
       setStudents(stuRes.data || [])
+      if (profRes) setStudentProfile((profRes.data && profRes.data[0]) || null)
+      if (myEnrRes) setMyEnrollments(myEnrRes.data || [])
       const cur = (semRes.data || []).find((s: any) => s.is_current)
       if (cur && !selectedSemester) setSelectedSemester(cur.id)
     } catch (e: any) {
@@ -60,6 +77,66 @@ export default function TertiaryEnrollmentsPage() {
 
   useEffect(() => { load() }, [load])
   useEffect(() => { loadEnrollments() }, [loadEnrollments])
+
+  const myEnrolledCourseIds = new Set(
+    myEnrollments
+      .filter((e: any) => !selectedSemester || e.semester_id === selectedSemester)
+      .map((e: any) => e.course_id)
+  )
+
+  const eligibleCourses = courses.filter((c: any) => {
+    if (studentProfile?.programme_id && c.programme_id && c.programme_id !== studentProfile.programme_id) return false
+    if (studentProfile?.programme_type && c.programme_type && c.programme_type !== studentProfile.programme_type) return false
+    if (studentProfile?.department_id && c.department_id && c.department_id !== studentProfile.department_id) return false
+    if (studentProfile?.current_level && c.level && Number(c.level) !== Number(studentProfile.current_level)) return false
+    if (!search.trim()) return true
+    const q = search.toLowerCase()
+    return (
+      String(c.course_code || '').toLowerCase().includes(q) ||
+      String(c.course_title || '').toLowerCase().includes(q)
+    )
+  })
+
+  const selfRegisterCourse = async (courseId: string) => {
+    if (!studentId || !selectedSemester) {
+      setError('Select an active semester first')
+      return
+    }
+    if (myEnrolledCourseIds.has(courseId)) return
+    setError(''); setSuccess('')
+    try {
+      const { error } = await dbProxy.from('uni_enrollments').insert({
+        school_id: schoolId,
+        student_id: studentId,
+        course_id: courseId,
+        semester_id: selectedSemester,
+        status: 'registered',
+      })
+      if (error) throw error
+      setSuccess('Course registered')
+      await load()
+    } catch (e: any) {
+      setError(e?.message || 'Course registration failed')
+    }
+  }
+
+  const dropMyCourse = async (courseId: string) => {
+    if (!studentId) return
+    const targetEnr = myEnrollments.find(
+      (e: any) => e.course_id === courseId && (!selectedSemester || e.semester_id === selectedSemester)
+    )
+    if (!targetEnr?.id) return
+    if (!confirm('Drop this registered course?')) return
+    setError(''); setSuccess('')
+    try {
+      const { error } = await dbProxy.from('uni_enrollments').delete().eq('id', targetEnr.id)
+      if (error) throw error
+      setSuccess('Course dropped')
+      await load()
+    } catch (e: any) {
+      setError(e?.message || 'Drop failed')
+    }
+  }
 
   const enrolledStudentIds = new Set(enrollments.map(e => e.student_id))
   const filteredStudents = students.filter(s => {
@@ -262,7 +339,116 @@ export default function TertiaryEnrollmentsPage() {
               ) : enrollments.map(e => {
                 const s = students.find(st => st.id === e.student_id)
                 if (!s) return null
-                return (
+                if (isStudentSelfService) {
+    const totalRegisteredUnits = eligibleCourses
+      .filter((c: any) => myEnrolledCourseIds.has(c.id))
+      .reduce((sum: number, c: any) => sum + Number(c.credit_units || 0), 0)
+
+    return (
+      <div className="p-4 sm:p-6 max-w-5xl mx-auto space-y-5">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <h1 className="text-xl sm:text-2xl font-bold text-slate-900">Course Self-Registration</h1>
+            <p className="text-xs sm:text-sm text-slate-500">
+              Register or drop courses for the active semester{studentProfile?.current_level ? ` · ${studentProfile.current_level} Level` : ''}
+            </p>
+          </div>
+          <div className="inline-flex items-center gap-2 px-3 py-1.5 rounded-xl bg-violet-50 text-violet-700 text-xs font-bold">
+            <BookOpen size={14} /> {myEnrolledCourseIds.size} courses · {totalRegisteredUnits} units registered
+          </div>
+        </div>
+
+        {error && (
+          <div className="flex items-center gap-2 p-3 rounded-xl bg-red-50 border border-red-200 text-red-700 text-sm">
+            <AlertCircle size={16} /> <span>{error}</span>
+          </div>
+        )}
+        {success && (
+          <div className="p-3 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-700 text-sm font-medium">
+            {success}
+          </div>
+        )}
+
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 bg-white p-4 rounded-2xl border border-slate-200/70 shadow-sm">
+          <div>
+            <label className="block text-xs font-semibold text-slate-600 mb-1">Semester</label>
+            <select
+              value={selectedSemester}
+              onChange={(e) => setSelectedSemester(e.target.value)}
+              className="w-full px-3 py-2 rounded-xl border border-slate-200 text-sm bg-white"
+            >
+              <option value="">Select semester...</option>
+              {semesters.map((s: any) => (
+                <option key={s.id} value={s.id}>
+                  {s.name || s.title || s.id}{s.is_current ? ' (Current)' : ''}
+                </option>
+              ))}
+            </select>
+          </div>
+          <div>
+            <label className="block text-xs font-semibold text-slate-600 mb-1">Search Courses</label>
+            <input
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              placeholder="Search by course code or title..."
+              className="w-full px-3 py-2 rounded-xl border border-slate-200 text-sm bg-white"
+            />
+          </div>
+        </div>
+
+        {loading ? (
+          <div className="py-12 text-center text-sm text-slate-500 flex items-center justify-center gap-2">
+            <Loader2 size={16} className="animate-spin" /> Loading eligible courses...
+          </div>
+        ) : eligibleCourses.length === 0 ? (
+          <div className="py-12 text-center bg-white rounded-2xl border border-slate-200/70 text-sm text-slate-500">
+            No matching courses found for your profile filters.
+          </div>
+        ) : (
+          <div className="bg-white rounded-2xl border border-slate-200/70 shadow-sm divide-y divide-slate-100">
+            {eligibleCourses.map((c: any) => {
+              const isRegistered = myEnrolledCourseIds.has(c.id)
+              return (
+                <div key={c.id} className="p-4 flex flex-wrap items-center justify-between gap-3">
+                  <div>
+                    <div className="text-sm font-bold text-slate-900">
+                      {c.course_code ? `${c.course_code} — ` : ''}{c.course_title || c.name || 'Untitled Course'}
+                    </div>
+                    <div className="text-xs text-slate-500 mt-0.5">
+                      {c.credit_units != null ? `${c.credit_units} Units` : 'Units N/A'}
+                      {c.level ? ` · ${c.level} Level` : ''}
+                      {c.programme_type ? ` · ${String(c.programme_type).toUpperCase()}` : ''}
+                    </div>
+                  </div>
+                  {isRegistered ? (
+                    <button
+                      type="button"
+                      onClick={() => dropMyCourse(c.id)}
+                      className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-red-200 bg-red-50 hover:bg-red-100 text-red-700 text-xs font-semibold transition"
+                    >
+                      <UserMinus size={14} /> Drop Course
+                    </button>
+                  ) : (
+                    <button
+                      type="button"
+                      onClick={() => selfRegisterCourse(c.id)}
+                      disabled={!selectedSemester || (maxCreditUnits > 0 && currentRegisteredUnits + Number(c.credit_units || 0) > maxCreditUnits)}
+                      title={maxCreditUnits > 0 && currentRegisteredUnits + Number(c.credit_units || 0) > maxCreditUnits ? `Exceeds ${maxCreditUnits}-unit semester limit` : undefined}
+                      className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-violet-600 hover:bg-violet-700 disabled:opacity-50 text-white text-xs font-semibold transition"
+                    >
+                      <UserPlus size={14} /> {maxCreditUnits > 0 && currentRegisteredUnits + Number(c.credit_units || 0) > maxCreditUnits ? 'Unit Cap Reached' : 'Register'}
+                    </button>
+                  )}
+                </div>
+              )
+            })}
+          </div>
+        )}
+      </div>
+    )
+  }
+
+  return (
                   <div key={e.id} className="flex items-center gap-3 px-4 py-2.5 hover:bg-red-50/30 transition">
                     <div className="flex-1 min-w-0">
                       <p className="text-xs font-semibold text-slate-900 truncate">{s.first_name} {s.middle_name ? s.middle_name + ' ' : ''}{s.last_name}</p>

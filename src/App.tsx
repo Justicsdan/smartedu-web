@@ -1,3 +1,4 @@
+import TertiaryCourseRegistrationPage from './pages/tertiary/TertiaryCourseRegistrationPage'
 import TertiaryDepartmentsPage from './pages/tertiary/TertiaryDepartmentsPage'
 import { lazy, Suspense } from 'react'
 import { BrowserRouter, Routes, Route } from 'react-router-dom'
@@ -189,7 +190,7 @@ function App() {
 
                 <Route path="student" element={<TertiaryStudentDashboard />} />
                 <Route path="student/results" element={<TertiaryStudentResultsPage />} />
-                <Route path="student/registration" element={<TertiaryEnrollmentsPage />} />
+                <Route path="student/registration" element={<TertiaryCourseRegistrationPage />} />
                 <Route path="student/profile" element={<StudentProfilePage />} />
                 <Route path="student/live-lectures" element={<TertiaryLiveLecturesPage />} />
                 <Route path="student/announcements" element={<TertiaryAnnouncementsPage />} />
