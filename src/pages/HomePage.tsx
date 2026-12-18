@@ -107,11 +107,11 @@ export default function HomePage() {
             <div className="relative">
               <div className="absolute inset-0 rounded-xl bg-gradient-to-br from-emerald-400 to-blue-500 blur-md opacity-50 group-hover:opacity-75 transition" />
               <div className="relative h-12 px-2 rounded-xl bg-white shadow-md flex items-center justify-center ring-1 ring-slate-200 overflow-hidden">
-                <img src="/smartedu-logo.png" alt="SmartEdu" className="h-full w-auto object-contain"
+                <img src="/smartedu_logo.webp" alt="SmartEdu" className="h-full w-auto object-contain"
                   onError={(e) => {
                     const t = e.target as HTMLImageElement
                     t.onerror = null
-                    t.src = "/favicon.png"
+                    t.src = "/favicon.webp"
                     t.onerror = () => {
                       const parent = t.parentElement
                       if (parent) {
@@ -483,11 +483,11 @@ export default function HomePage() {
                 <div className="relative">
                   <div className="absolute inset-0 rounded-xl bg-gradient-to-br from-emerald-400 to-blue-500 blur-md opacity-50" />
                   <div className="relative w-11 h-11 rounded-xl bg-white shadow-md flex items-center justify-center ring-1 ring-slate-200 overflow-hidden">
-                    <img src="/smartedu-logo.png" alt="SmartEdu" className="w-full h-full object-contain p-0.5"
+                    <img src="/smartedu_logo.webp" alt="SmartEdu" className="w-full h-full object-contain p-0.5"
                       onError={(e) => {
                         const t = e.target as HTMLImageElement
                         t.onerror = null
-                        t.src = "/favicon.png"
+                        t.src = "/favicon.webp"
                         t.onerror = () => {
                           const parent = t.parentElement
                           if (parent) {
@@ -558,13 +558,17 @@ export default function HomePage() {
             </div>
           </div>
 
-          <div className="mt-12 pt-6 border-t border-white/10 flex flex-col sm:flex-row items-center justify-between gap-3">
+          <div className="mt-12 pt-6 border-t border-white/10 flex flex-col items-center gap-2 sm:grid sm:grid-cols-3 sm:items-center">
+            <div className="hidden sm:block" />
             <div
               onClick={handleCopyrightClick}
-              className="text-xs text-white/40 select-none cursor-default"
+              className="text-xs text-white/40 select-none cursor-default text-center"
               style={{ userSelect: 'none' }}
             >
               © {new Date().getFullYear()} SmartEdu. School Management System. All rights reserved.
+            </div>
+            <div className="text-xs text-white/40 text-center sm:text-right">
+              Powered by <span className="font-semibold text-white/60">Dutycall Media</span>
             </div>
           </div>
         </div>

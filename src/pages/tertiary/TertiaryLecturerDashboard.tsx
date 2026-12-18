@@ -63,7 +63,7 @@ const QUICK_ACTIONS = [
 
 export default function TertiaryLecturerDashboard() {
   const { user } = useAuth() as { user: any }
-  const schoolId: string = user?.school_id || user?.schoolId || ''
+  const schoolId: string = user?.school_id || user?.schoolId || (user?.role === 'school_admin' ? user?.id : '') || ''
   const lecturerId: string = user?.id || user?.teacher_id || user?.teacherId || ''
 
   const [courses, setCourses] = useState<CourseRow[]>([])

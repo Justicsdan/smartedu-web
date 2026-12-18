@@ -39,6 +39,27 @@ export default function AcademicPage() {
   const [sessionForm, setSessionForm] = useState({ name: '' })
   const [termForm, setTermForm] = useState({ name: '', session_id: '', term_start_date: '', term_end_date: '' })
 
+  const yearOf = (name?: string) => parseInt(String(name || '').slice(0, 4)) || 0
+  const termRank = (name?: string) => {
+    const t = String(name || '').toLowerCase()
+    if (t.includes('1') || t.includes('first')) return 1
+    if (t.includes('2') || t.includes('second')) return 2
+    if (t.includes('3') || t.includes('third')) return 3
+    return 9
+  }
+  const sortedSessions = useMemo(
+    () => [...sessions].sort((a, b) => yearOf(a.name) - yearOf(b.name) || a.name.localeCompare(b.name)),
+    [sessions]
+  )
+  const sortedTerms = useMemo(
+    () => [...terms].sort((a, b) => {
+      const sa = sessions.find(x => x.id === a.session_id)
+      const sb = sessions.find(x => x.id === b.session_id)
+      return yearOf(sa?.name) - yearOf(sb?.name) || termRank(a.name) - termRank(b.name) || a.name.localeCompare(b.name)
+    }),
+    [terms, sessions]
+  )
+
   useEffect(() => {
     if (!schoolId) return
     ;(async () => {
@@ -64,17 +85,20 @@ export default function AcademicPage() {
     if (!sessionForm.name.trim()) { setError('Session name is required'); return }
     setError('')
     try {
+      // 1. Set all existing sessions to is_current = false for this school
+      await dbProxy.from('academic_sessions').update({ is_current: false }).eq('school_id', schoolId)
+      // 2. Insert the new session as is_current = true
       const { error } = await dbProxy.from('academic_sessions').insert({
         school_id: schoolId,
         name: sessionForm.name.trim(),
-        is_current: false,
+        is_current: true,
       })
       if (error) throw error
       setShowSessionModal(false)
       setSessionForm({ name: '' })
       const { data } = await dbProxy.from('academic_sessions').select('*').eq('school_id', schoolId).order('created_at', { ascending: false })
       setSessions((data || []) as Session[])
-      setSuccessMsg('Session created')
+      setSuccessMsg('Session created and set as current')
     } catch (e: any) {
       setError(e.message || 'Save failed')
     }
@@ -96,6 +120,9 @@ export default function AcademicPage() {
       setShowTermModal(false)
       setTermForm({ name: '', session_id: '', term_start_date: '', term_end_date: '' })
       const { data } = await dbProxy.from('terms').select('*').eq('school_id', schoolId).order('created_at', { ascending: false })
+      const curSess = (sessions || []).find((x: any) => x.is_current)?.name || ''
+      const curTerm = (data || []).find((x: any) => x.is_current)?.name || ''
+      await dbProxy.from('school_settings').update({ current_session: curSess, current_term: curTerm }).eq('school_id', schoolId)
       setTerms((data || []) as Term[])
       setSuccessMsg('Term created')
     } catch (e: any) {
@@ -103,16 +130,60 @@ export default function AcademicPage() {
     }
   }
 
+  const [creatingMissing, setCreatingMissing] = useState(false)
+  const createMissingTerms = async () => {
+    if (!schoolId || sortedSessions.length === 0) return
+    setCreatingMissing(true)
+    setError('')
+    setSuccessMsg('')
+    try {
+      const wanted = [
+        { rank: 1, name: '1st Term' },
+        { rank: 2, name: '2nd Term' },
+        { rank: 3, name: '3rd Term' },
+      ]
+      let created = 0
+      for (const sess of sortedSessions) {
+        for (const w of wanted) {
+          const exists = terms.some(t => t.session_id === sess.id && termRank(t.name) === w.rank)
+          if (exists) continue
+          const { error } = await dbProxy.from('terms').insert({
+            school_id: schoolId,
+            name: w.name,
+            session_id: sess.id,
+            is_current: false,
+            term_start_date: null,
+            term_end_date: null,
+          })
+          if (error) throw error
+          created++
+        }
+      }
+      const { data, error } = await dbProxy.from('terms').select('*').eq('school_id', schoolId)
+      if (error) throw error
+      setTerms((data || []) as Term[])
+      setSuccessMsg(created > 0 ? created + ' missing term(s) created' : 'All sessions already have 1st, 2nd and 3rd Term')
+    } catch (e: any) {
+      setError(e.message || 'Failed to create missing terms')
+    } finally {
+      setCreatingMissing(false)
+    }
+  }
+
   const setActiveSession = async (sessionId: string) => {
     try {
       // First, set all sessions is_current=false
-      await dbProxy.from('academic_sessions').update({ is_current: false }).eq('school_id', schoolId).neq('id', sessionId)
+      await dbProxy.from('academic_sessions').update({ is_current: false }).eq('school_id', schoolId)
       // Then set the selected one is_current=true
       const { error } = await dbProxy.from('academic_sessions').update({ is_current: true }).eq('id', sessionId)
       if (error) throw error
       const { data } = await dbProxy.from('academic_sessions').select('*').eq('school_id', schoolId).order('created_at', { ascending: false })
-      setSessions((data || []) as Session[])
+      const nextSess = (data || []) as Session[]
+      setSessions(nextSess)
+      const chosenSess = nextSess.find(x => x.id === sessionId)?.name || ''
+      if (chosenSess) await dbProxy.from('school_settings').update({ current_session: chosenSess }).eq('school_id', schoolId)
       setSuccessMsg('Session set as active')
+      window.location.reload()
     } catch (e: any) {
       setError(e.message || 'Failed to set active session')
     }
@@ -123,13 +194,18 @@ export default function AcademicPage() {
       const term = terms.find(t => t.id === termId)
       if (!term) return
       // Set all terms in the same session is_current=false
-      await dbProxy.from('terms').update({ is_current: false }).eq('school_id', schoolId).eq('session_id', term.session_id).neq('id', termId)
+      await dbProxy.from('terms').update({ is_current: false }).eq('school_id', schoolId)
       // Set the selected term is_current=true
       const { error } = await dbProxy.from('terms').update({ is_current: true }).eq('id', termId)
       if (error) throw error
       const { data } = await dbProxy.from('terms').select('*').eq('school_id', schoolId).order('created_at', { ascending: false })
-      setTerms((data || []) as Term[])
+      const nextTerms = (data || []) as Term[]
+      setTerms(nextTerms)
+      const chosenTerm = nextTerms.find(t => t.id === termId)?.name || ''
+      const activeSess = sessions.find(x => x.is_current)?.name || ''
+      await dbProxy.from('school_settings').update({ current_term: chosenTerm, ...(activeSess ? { current_session: activeSess } : {}) }).eq('school_id', schoolId)
       setSuccessMsg('Term set as active')
+      window.location.reload()
     } catch (e: any) {
       setError(e.message || 'Failed to set active term')
     }
@@ -190,7 +266,7 @@ export default function AcademicPage() {
             </div>
           ) : (
             <div className="space-y-2">
-              {sessions.map(s => (
+              {sortedSessions.map(s => (
                 <div key={s.id} className="bg-white/90 backdrop-blur-sm rounded-2xl shadow-lg shadow-slate-200/40 border border-slate-200/60 p-4 flex items-center justify-between hover:shadow-sm transition">
                   <div className="flex items-center gap-3">
                     <div className={`w-10 h-10 rounded-lg flex items-center justify-center ${s.is_current ? 'bg-green-50' : 'bg-slate-100'}`}>
@@ -222,7 +298,10 @@ export default function AcademicPage() {
 
       {tab === 'terms' && (
         <div>
-          <div className="flex justify-end mb-3">
+          <div className="flex justify-end gap-2 mb-3">
+            <button onClick={createMissingTerms} disabled={creatingMissing} className="flex items-center gap-1.5 px-3 py-1.5 bg-violet-700 text-white rounded-lg text-xs font-medium hover:bg-violet-800 transition disabled:opacity-60">
+              {creatingMissing ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Plus className="w-3.5 h-3.5" />} Create Missing Terms
+            </button>
             <button onClick={() => { setTermForm({ name: '', session_id: '', term_start_date: '', term_end_date: '' }); setShowTermModal(true) }} className="flex items-center gap-1.5 px-3 py-1.5 bg-[#059669] text-white rounded-lg text-xs font-medium hover:bg-[#059669] transition">
               <Plus className="w-3.5 h-3.5" /> New Term
             </button>
@@ -234,7 +313,7 @@ export default function AcademicPage() {
             </div>
           ) : (
             <div className="space-y-2">
-              {terms.map(t => {
+              {sortedTerms.map(t => {
                 const session = sessions.find(s => s.id === t.session_id)
                 return (
                   <div key={t.id} className="bg-white/90 backdrop-blur-sm rounded-2xl shadow-lg shadow-slate-200/40 border border-slate-200/60 p-4 flex items-center justify-between hover:shadow-sm transition">
@@ -312,7 +391,7 @@ export default function AcademicPage() {
                 <label className="block text-xs font-medium text-slate-600 mb-1.5">Session *</label>
                 <select value={termForm.session_id} onChange={e => setTermForm({ ...termForm, session_id: e.target.value })} className="w-full px-3 py-2 border border-slate-200 rounded-lg text-sm text-slate-900 focus:border-[#059669] focus:ring-2 focus:ring-emerald-100 outline-none transition">
                   <option value="">Select session</option>
-                  {sessions.map(s => <option key={s.id} value={s.id}>{s.name}</option>)}
+                  {sortedSessions.map(s => <option key={s.id} value={s.id}>{s.name}</option>)}
                 </select>
               </div>
               <div className="grid grid-cols-2 gap-3">

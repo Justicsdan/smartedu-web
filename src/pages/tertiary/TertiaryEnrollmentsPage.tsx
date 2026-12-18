@@ -1,4 +1,6 @@
 import { useState, useEffect, useCallback } from 'react'
+  const [feeStatus, setFeeStatus] = useState<TertiaryFeeStatus>({ totalBilled: 0, totalPaid: 0, balance: 0, isCleared: true, rrrs: [] })
+import { getTertiaryFeeStatus, type TertiaryFeeStatus } from '../../utils/tertiaryFeeGate'
 import { dbProxy } from '../../lib/dbProxy'
 import { useAuth } from '../../contexts/AuthContext'
 import {
@@ -28,6 +30,8 @@ export default function TertiaryEnrollmentsPage() {
   const [search, setSearch] = useState('')
 
   const load = useCallback(async () => {
+      const fs = await getTertiaryFeeStatus(studentId, schoolId)
+      setFeeStatus(fs)
     if (!schoolId) { setError('No school ID'); setLoading(false); return }
     setLoading(true); setError('')
     try {
@@ -432,7 +436,7 @@ export default function TertiaryEnrollmentsPage() {
                     <button
                       type="button"
                       onClick={() => selfRegisterCourse(c.id)}
-                      disabled={!selectedSemester || (maxCreditUnits > 0 && currentRegisteredUnits + Number(c.credit_units || 0) > maxCreditUnits)}
+                      disabled={!selectedSemester || (maxCreditUnits > 0 && currentRegisteredUnits + Number(c.credit_units || 0) > maxCreditUnits) || !feeStatus.isCleared}
                       title={maxCreditUnits > 0 && currentRegisteredUnits + Number(c.credit_units || 0) > maxCreditUnits ? `Exceeds ${maxCreditUnits}-unit semester limit` : undefined}
                       className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-violet-600 hover:bg-violet-700 disabled:opacity-50 text-white text-xs font-semibold transition"
                     >
@@ -447,6 +451,20 @@ export default function TertiaryEnrollmentsPage() {
       </div>
     )
   }
+
+  const handleOpenPayTuition = () => {
+if (typeof window === 'undefined') return
+const path = window.location.pathname || ''
+const baseIdx = path.indexOf('/tertiary')
+const prefix = baseIdx >= 0 ? path.slice(0, baseIdx + '/tertiary'.length) : '/tertiary'
+const target = `${prefix}/student/fees`
+try {
+  window.history.pushState({}, '', target)
+  window.dispatchEvent(new PopStateEvent('popstate'))
+} catch {
+  window.location.assign(target)
+}
+}
 
   return (
                   <div key={e.id} className="flex items-center gap-3 px-4 py-2.5 hover:bg-red-50/30 transition">

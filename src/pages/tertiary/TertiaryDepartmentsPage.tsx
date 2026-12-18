@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useCallback, useMemo } from 'react'
 import { dbProxy } from '../../lib/dbProxy'
 import { useAuth } from '../../contexts/AuthContext'
-import { Plus, Trash2, AlertCircle, CheckCircle2, X, Loader2, GraduationCap } from 'lucide-react'
+import { Plus, Trash2, AlertCircle, CheckCircle2, X, Loader2, GraduationCap , Printer } from 'lucide-react'
 
 type TabKey = 'students' | 'lecturers' | 'courses' | 'programmes'
 interface Row { id: string; deptId: string | null; cells: string[] }
@@ -344,6 +344,10 @@ export default function TertiaryDepartmentsPage() {
   if (orphans.length > 0) groups.push({ id: 'nofaculty', name: 'No faculty', faculty: null, depts: orphans })
 
   const moveOptions = departments.filter((d: any) => d.id !== selected)
+
+  const printCurrentList = () => {
+    if (typeof window !== 'undefined') window.print()
+  }
 
   return (
     <div className="px-4 sm:px-6 py-6 max-w-7xl mx-auto space-y-5">

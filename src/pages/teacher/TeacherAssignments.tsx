@@ -281,8 +281,8 @@ export default function TeacherAssignments() {
     setSyncingScores(true); setError(''); setSuccessMsg('')
     try {
       const [{ data: curSession }, { data: curTerm }] = await Promise.all([
-        dbProxy.from('academic_sessions').select('id').eq('school_id', schoolId).eq('is_current', true).maybeSingle(),
-        dbProxy.from('terms').select('id').eq('school_id', schoolId).eq('is_current', true).maybeSingle(),
+        dbProxy.from('academic_sessions').select('id').eq('school_id', schoolId).eq('is_current', true).limit(1),
+        dbProxy.from('terms').select('id').eq('school_id', schoolId).eq('is_current', true).limit(1),
       ])
       if (!curSession?.id || !curTerm?.id) {
         throw new Error('Active academic session or term not found')

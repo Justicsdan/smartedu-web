@@ -1,6 +1,3 @@
-// ACE Progress Report Card — matches Flutter app layout exactly
-// Layout: header → student info → PACE table → reading progress card → footer scores card
-
 export interface AceReportData {
   schoolName: string
   schoolMotto: string
@@ -9,6 +6,7 @@ export interface AceReportData {
   studentName: string
   admissionNo: string
   sessionName: string
+  className?: string
   termName: string
   termEndDate: string
   nextTermBegins: string
@@ -17,6 +15,7 @@ export interface AceReportData {
   subjects: Array<{ id: string; name: string }>
   report: {
     reading_wpm?: number | string
+    reading_progress?: string
     reading_comprehension?: number | string
     reading_composite?: number | string
     paces_completed?: number | string
@@ -29,6 +28,8 @@ export interface AceReportData {
     hacs_score?: number | string
     nce_score?: number | string
     total_score?: number | string
+    habits_traits?: Record<string, string>
+    alphabet_progress?: Record<string, string>
   } | null
 }
 
@@ -36,254 +37,240 @@ function esc(s: any): string {
   if (s === null || s === undefined) return ''
   return String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;')
 }
-
-function fmtNum(val: any): string {
-  if (val === null || val === undefined || val === '') return ''
+function fmt(val: any): string {
+  if (val === null || val === undefined || val === '') return '-'
   const n = Number(val)
   if (isNaN(n)) return String(val)
   return n === Math.round(n) ? String(Math.round(n)) : n.toFixed(1)
 }
 
-function fmtInt(val: any): number {
-  if (val === null || val === undefined) return 0
-  const n = Number(val)
-  return isNaN(n) ? 0 : Math.round(n)
-}
-
 export function printAceReportCard(data: AceReportData) {
-  const D = esc
-  const brand = '#1e3a8a'           // blue800
-  const lightTint = '#edf2ff'        // rgb(0.93, 0.96, 1.0)
-  const passColor = '#166534'        // green800
-  const failColor = '#991b1b'        // red800
-  const failColorLight = '#b91c1c'   // red700
-  const orangeColor = '#9a3412'      // orange800
-  const borderColor = '#6b7280'      // grey500
-  const borderColorLight = '#9ca3af' // grey400
-  const borderColorLighter = '#d1d5db' // grey300
-  const textColorGrey = '#4b5563'    // grey600
+  const r = data.report
+  const brand = '#1e3a8a'
+  const accent = '#b45309'
+  const light = '#eef2ff'
+  const border = '#c7d2fe'
+  const grey = '#64748b'
 
-  const r = data.report || {}
-  const fileName = [
-    data.studentName,
-    data.termName || 'term',
-    'ACE_Report'
-  ].filter(Boolean).join('_').replace(/\s+/g, '_').replace(/[^\w-]/g, '') + '.pdf'
-
-  // ─── Group PACE scores by subject ───
-  const bySubject: Record<string, any[]> = {}
-  for (const s of data.paceScores) {
-    const sid = s.subject_id || ''
-    if (!bySubject[sid]) bySubject[sid] = []
-    bySubject[sid].push(s)
+  const subjectOrder = (name: string) => {
+    const n = name.toLowerCase()
+    if (n.includes('math')) return 1
+    if (n.includes('english')) return 2
+    if (n.includes('science')) return 3
+    if (n.includes('social')) return 4
+    if (n.includes('word')) return 5
+    if (n.includes('bible')) return 6
+    return 9
   }
-  let maxP = 0
-  for (const sid in bySubject) {
-    if (bySubject[sid].length > maxP) maxP = bySubject[sid].length
-  }
+  const rows = data.subjects
+    .map(sub => ({
+      name: sub.name,
+      scores: data.paceScores.filter(p => p.subject_id === sub.id)
+        .sort((a, b) => String(a.pace_no).localeCompare(String(b.pace_no), undefined, { numeric: true })),
+    }))
+    .filter(row => row.scores.length > 0)
+    .sort((a, b) => subjectOrder(a.name) - subjectOrder(b.name) || a.name.localeCompare(b.name))
 
-  // ─── Sort subjects: Math first, English second, then alphabetical ───
-  const sortedSubjects = [...data.subjects].sort((a, b) => {
-    const an = (a.name || '').toLowerCase()
-    const bn = (b.name || '').toLowerCase()
-    if (an.includes('math')) return -1
-    if (bn.includes('math')) return 1
-    if (an.includes('english')) return -1
-    if (bn.includes('english')) return 1
-    return an.localeCompare(bn)
-  })
+  const maxPaces = Math.max(1, ...rows.map(row => row.scores.length))
+  const allScores = rows.flatMap(row => row.scores.map(s => Number(s.pt_score)).filter(n => !isNaN(n)))
+  const overallTotal = allScores.reduce((a, b) => a + b, 0)
+  const overallAvg = allScores.length ? overallTotal / allScores.length : 0
 
-  // ─── Build PACE table header ───
-  const paceHeaderCells = ['<th style="padding:4px 2px;">Subject</th>']
-  for (let i = 0; i < maxP; i++) {
-    paceHeaderCells.push('<th style="padding:4px 2px;">P' + (i + 1) + ' No.</th>')
-    paceHeaderCells.push('<th style="padding:4px 2px;">PT</th>')
-  }
-  paceHeaderCells.push('<th style="padding:4px 2px;">Total</th>')
-
-  // ─── Build PACE table rows ───
-  let paceRowsHtml = ''
-  if (maxP === 0) {
-    paceRowsHtml = '<tr><td colspan="3" style="text-align:center;padding:14px;color:' + textColorGrey + ';font-size:9px;">No PACE scores recorded.</td></tr>'
-  } else {
-    const rows: string[] = []
-    sortedSubjects.forEach((subj, idx) => {
-      const sid = subj.id || ''
-      const scores = bySubject[sid] || []
-      if (scores.length === 0) return
-      const validPts = scores.filter(s => s.pt_score !== null && s.pt_score !== undefined).map(s => Number(s.pt_score))
-      const total = validPts.length > 0 ? validPts.reduce((a, b) => a + b, 0) : 0
-      const totalColor = total < 80 ? failColor : passColor
-      const rowBg = idx % 2 === 0 ? '#ffffff' : lightTint
-
-      const sorted = [...scores].sort((a, b) => String(a.pace_no || '').localeCompare(String(b.pace_no || '')))
-      const cells = ['<td style="padding:5px 6px;font-weight:700;font-size:10px;">' + D(subj.name) + '</td>']
-      for (let i = 0; i < maxP; i++) {
-        if (i < sorted.length) {
-          const pt = sorted[i].pt_score
-          const pv = pt !== null && pt !== undefined ? Number(pt) : null
-          const ptColor = pv !== null && pv < 80 ? failColorLight : '#000000'
-          const ptWeight = pv !== null ? '700' : '400'
-          cells.push('<td style="padding:5px 4px;text-align:center;font-size:10px;">' + D(sorted[i].pace_no || '') + '</td>')
-          cells.push('<td style="padding:3px 2px;text-align:center;font-size:7px;color:' + ptColor + ';font-weight:' + ptWeight + ';">' + (pv !== null ? Math.round(pv) : '--') + '</td>')
-        } else {
-          cells.push('<td style="padding:3px 2px;text-align:center;font-size:7px;"></td>')
-          cells.push('<td style="padding:3px 2px;text-align:center;font-size:7px;color:' + borderColorLighter + ';">--</td>')
-        }
-      }
-      cells.push('<td style="padding:3px 2px;text-align:center;font-size:7px;font-weight:700;color:' + totalColor + ';">' + Math.round(total) + '</td>')
-      rows.push('<tr style="background:' + rowBg + ';">' + cells.join('') + '</tr>')
-    })
-    paceRowsHtml = rows.join('') || '<tr><td colspan="3" style="text-align:center;padding:14px;color:' + textColorGrey + ';font-size:9px;">No PACE scores recorded.</td></tr>'
-  }
-
-  // ─── Passport photo ───
-  const passportHtml = data.passportUrl
-    ? '<img src="' + D(data.passportUrl) + '" style="width:95px;height:115px;object-fit:cover;border-radius:8px;border:3px solid #1e3a8a;box-shadow:0 4px 12px rgba(0,0,0,0.15);" alt="" onerror="this.style.display=\'none\';this.nextElementSibling.style.display=\'flex\'"><div style="width:95px;height:115px;border:3px solid #1e3a8a;border-radius:8px;display:none;align-items:center;justify-content:center;font-size:10px;color:#94a3b8;background:#f8fafc;box-shadow:0 4px 12px rgba(0,0,0,0.1);">Photo</div>'
-    : '<div style="width:95px;height:115px;border:3px solid #1e3a8a;border-radius:8px;display:flex;align-items:center;justify-content:center;font-size:10px;color:#94a3b8;background:#f8fafc;box-shadow:0 4px 12px rgba(0,0,0,0.1);">Photo</div>'
-
-  // ─── Watermark (faded logo in clipped oval) ───
-  const watermark = data.schoolLogo
-    ? '<div style="position:fixed;top:50%;left:50%;transform:translate(-50%,-50%);width:500px;height:500px;opacity:0.12;pointer-events:none;z-index:0;clip-path:ellipse(50% 50% at 50% 50%);"><img src="' + D(data.schoolLogo) + '" style="width:100%;height:100%;object-fit:cover;" alt=""/></div>'
-    : '<div style="position:fixed;top:50%;left:50%;transform:translate(-50%,-50%);font-size:90px;font-weight:900;color:rgba(30,58,138,0.04);pointer-events:none;z-index:0;text-align:center;">' + D(data.schoolName) + '</div>'
-
-  // ─── Header logo ───
-  const headerLogo = data.schoolLogo
-    ? '<img src="' + D(data.schoolLogo) + '" style="width:85px;height:85px;object-fit:contain;" alt="" onerror="this.style.display=\'none\'">'
-    : '<div style="width:85px;height:85px;"></div>'
-
-  // ─── Reading progress table rows ───
-  const today = new Date().toISOString().split('T')[0]
-  const readingRows = [
-    ['Words per minute (W.P.W)', fmtNum(r.reading_wpm), 'W.P.W Comprehension', fmtNum(r.reading_comprehension), 'Composite', fmtNum(r.reading_composite)],
-    ['NO. of PACEs completed', fmtNum(r.paces_completed), 'PACE score AVG', fmtNum(r.paces_avg), 'Total (PACES Cass)', fmtNum(r.paces_total)],
-    ['Date', today, 'Days in Term', String(fmtInt(r.day_in_term)), 'Days Absent', String(fmtInt(r.days_absent))],
-  ].map(row => {
-    const cells = []
-    for (let i = 0; i < 6; i += 2) {
-      cells.push('<td style="padding:5px 6px;font-size:10px;font-weight:700;background:#f8fafc;border:0.5px solid ' + borderColorLight + ';border-right:none;">' + D(row[i]) + '</td>')
-      cells.push('<td style="padding:5px 6px;font-size:10px;border:0.5px solid ' + borderColorLight + ';border-right:none;">' + D(row[i + 1]) + '</td>')
-    }
-    return '<tr>' + cells.join('') + '</tr>'
+  const paceHead = Array.from({ length: maxPaces }, (_, i) => `<th>P${i + 1}</th>`).join('')
+  const paceRows = rows.map(row => {
+    const vals = row.scores.map(s => Number(s.pt_score)).filter(n => !isNaN(n))
+    const total = vals.reduce((a, b) => a + b, 0)
+    const avg = vals.length ? total / vals.length : 0
+    const cells = Array.from({ length: maxPaces }, (_, i) => {
+      const s = row.scores[i]
+      return s ? `<td><div class="paceNo">${esc(s.pace_no)}</div><div class="paceScore">${fmt(s.pt_score)}</div></td>` : '<td class="empty">-</td>'
+    }).join('')
+    return `<tr><td class="subject">${esc(row.name)}<div class="subNote">${row.scores.length} PACEs</div></td>${cells}<td class="total">${fmt(total)}</td><td class="avg">${fmt(avg)}</td></tr>`
   }).join('')
 
-  // ─── Comments blocks ───
-  const supervisorCommentHtml = `
-    <div style="margin-top:6px;">
-      <div style="font-size:8px;font-weight:700;color:${brand};">Supervisor's Comment:</div>
-      <div style="margin-top:2px;padding:4px;border:1px solid ${borderColorLighter};border-radius:2px;font-size:8px;font-style:italic;min-height:16px;">${D(r.supervisor_comment || '')}</div>
-      <div style="margin-top:4px;font-size:7px;color:${textColorGrey};">Signature: ___________________</div>
-    </div>`
-  const principalCommentHtml = `
-    <div style="margin-top:8px;">
-      <div style="font-size:8px;font-weight:700;color:${brand};">Principal's Comment:</div>
-      <div style="margin-top:2px;padding:4px;border:1px solid ${borderColorLighter};border-radius:2px;font-size:8px;font-style:italic;min-height:16px;">${D(r.principal_comment || '')}</div>
-      <div style="margin-top:4px;font-size:7px;color:${textColorGrey};">Signature: ___________________</div>
-    </div>`
+  const habitGroups: [string, [string, string][]][] = [
+    ['Work Habits', [['attentive_to_directions','Attentive to directions'],['works_well_independently','Works well independently'],['does_not_disturb_others','Does not disturb others'],['does_work_neatly','Does work neatly'],['responsible_for_materials','Responsible for materials'],['completes_work_required','Completes work required']]],
+    ['Social Traits', [['considerate_of_others','Considerate of others'],['is_cooperative','Is cooperative'],['exhibits_self_control','Exhibits self control'],['respectful_of_authority','Respectful of authority'],['responds_well_to_corrections','Responds well to corrections'],['promotes_school_spirit','Promotes school spirit']]],
+    ['Personal Traits', [['ability_to_establish_own_goals','Ability to establish own goals'],['successfully_reaches_goals','Successfully reaches goals'],['displays_flexibility','Displays flexibility'],['shows_creativity','Shows creativity'],['general_overall_progress','General overall progress']]],
+  ]
+  const habits = r?.habits_traits || {}
+  const habitsHtml = habitGroups.map(([title, items]) => `
+    <div class="habitCol">
+      <div class="habitTitle">${title}</div>
+      ${items.map(([key, label]) => `<div class="habitRow"><span>${label}</span><strong>${esc(habits[key] || '-')}</strong></div>`).join('')}
+    </div>`).join('')
 
-  // ─── Footer scores card (HACS, NCE, Total) ───
-  const footerCardHtml = r ? `
-    <div style="margin-top:12px;padding:10px;border:1.5px solid ${brand};border-radius:4px;display:flex;justify-content:space-around;align-items:center;">
-      <div style="text-align:center;">
-        <div style="font-size:8px;color:${textColorGrey};">HACS Score</div>
-        <div style="font-size:18px;font-weight:700;color:${brand};margin-top:2px;">${D(fmtNum(r.hacs_score))}</div>
+  const alpha = r?.alphabet_progress || {}
+  const hasAlpha = Object.values(alpha).some(v => v)
+  const alphaLessons: [string, string][] = [['ape_antelope_armadillo','Ape, Antelope, Armadillo'],['mule_sunfish_fox','Mule, Sunfish, Fox'],['robin_emu_elephant','Robin, Emu, Elephant'],['buffalo_nightingale_gerbil','Buffalo, Nightingale, Gerbil'],['panther_tiger_peacock','Panther, Tiger, Peacock'],['ibex_inchworm_duck','Ibex, Inchworm, Duck'],['hippopotamus_okapi_ostrich','Hippopotamus, Okapi, Ostrich'],['lizard_kangaroo_cockatoo','Lizard, Kangaroo, Cockatoo'],['giraffe_jaguar_walrus','Giraffe, Jaguar, Walrus'],['unicorn_umbrella_bird_vole','Unicorn, Umbrella Bird, Vole'],['quail_ox_butterfly','Quail, Ox, Butterfly'],['yak_zebra','Yak, Zebra']]
+  const alphaSkills: [string, string][] = [['letter_recognition','Letter Recognition'],['sounding_of_letter','Sounding of Letter'],['letter_formation','Letter Formation'],['blending_of_sounds','Blending of Sounds'],['physical_development','Physical Development'],['bible_memorization','Bible Memorization']]
+  const alphabetHtml = hasAlpha ? `
+    <section class="card">
+      <div class="cardHead">ALPHABET PROGRESS</div>
+      <table class="alphaTable">
+        <tr><th class="left">Lesson</th>${alphaSkills.map(([, l]) => `<th>${l}</th>`).join('')}</tr>
+        ${alphaLessons.map(([lk, ll]) => `<tr><td class="left strong">${ll}</td>${alphaSkills.map(([sk]) => `<td class="rating">${esc(alpha[lk + '__' + sk] || '-')}</td>`).join('')}</tr>`).join('')}
+      </table>
+      <div class="alphaFoot">Civics: <strong>${esc([alpha.civics_1, alpha.civics_2, alpha.civics_3].filter(Boolean).join(', ') || '-')}</strong>
+      &nbsp; Post Test: <strong>${esc(alpha.post_test_score ? alpha.post_test_score + '%' : '-')}</strong> ${esc(alpha.post_test_date || '')}
+      ${alpha.post_test_comments ? `<div class="italic">${esc(alpha.post_test_comments)}</div>` : ''}</div>
+    </section>` : ''
+
+  const logoHtml = data.schoolLogo
+    ? `<img src="${esc(data.schoolLogo)}" class="logo" />`
+    : `<div class="logoFallback">${esc((data.schoolName || 'S').slice(0, 1))}</div>`
+  const passportHtml = data.passportUrl
+    ? `<img src="${esc(data.passportUrl)}" class="passport" />`
+    : `<div class="passportFallback">PASSPORT</div>`
+
+  const html = `<!DOCTYPE html><html><head><meta charset="utf-8"><title>ACE Progress Report</title>
+  <style>
+    @page { size: A4; margin: 9mm; }
+    * { box-sizing: border-box; }
+    body { font-family: Arial, Helvetica, sans-serif; color: #1e293b; margin: 0; }
+    .page { width: 100%; }
+    .header { display: flex; align-items: center; gap: 14px; border-bottom: 3px solid ${brand}; padding-bottom: 10px; }
+    .logo { width: 72px; height: 72px; object-fit: contain; }
+    .logoFallback { width: 72px; height: 72px; border-radius: 12px; background: ${brand}; color: #fff; display: flex; align-items: center; justify-content: center; font-size: 32px; font-weight: 800; }
+    .schoolInfo { flex: 1; text-align: center; }
+    .schoolName { font-size: 23px; font-weight: 800; color: ${brand}; letter-spacing: .4px; text-transform: uppercase; }
+    .motto { font-size: 11px; font-style: italic; color: ${accent}; margin-top: 2px; }
+    .address { font-size: 10px; color: ${grey}; margin-top: 2px; }
+    .reportTitle { margin-top: 7px; display: inline-block; background: ${brand}; color: #fff; font-size: 11px; font-weight: 700; letter-spacing: 2px; padding: 4px 14px; border-radius: 999px; }
+    .passport { width: 78px; height: 92px; object-fit: cover; object-position: top; border: 2px solid ${brand}; border-radius: 8px; }
+    .passportFallback { width: 78px; height: 92px; border: 1.5px dashed ${border}; border-radius: 8px; display: flex; align-items: center; justify-content: center; font-size: 9px; letter-spacing: 1px; color: ${grey}; background: ${light}; }
+    .infoGrid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; margin: 10px 0; }
+    .infoBox { background: ${light}; border: 1px solid ${border}; border-radius: 8px; padding: 6px 9px; }
+    .infoLabel { font-size: 8px; font-weight: 700; letter-spacing: 1px; color: ${grey}; text-transform: uppercase; }
+    .infoValue { font-size: 12px; font-weight: 700; color: #0f172a; margin-top: 1px; }
+    .summaryStrip { display: flex; gap: 6px; margin-bottom: 10px; }
+    .summaryBox { flex: 1; text-align: center; border: 1px solid ${border}; border-radius: 8px; padding: 7px 4px; background: #fff; }
+    .summaryValue { font-size: 17px; font-weight: 800; color: ${brand}; }
+    .summaryLabel { font-size: 8px; font-weight: 700; letter-spacing: 1px; color: ${grey}; text-transform: uppercase; }
+    .card { border: 1px solid ${border}; border-radius: 10px; overflow: hidden; margin-bottom: 10px; page-break-inside: avoid; }
+    .cardHead { background: ${brand}; color: #fff; text-align: center; font-size: 11px; font-weight: 700; letter-spacing: 2px; padding: 7px; }
+    table { width: 100%; border-collapse: collapse; }
+    th { background: ${light}; color: ${brand}; font-size: 9px; letter-spacing: .6px; padding: 6px 4px; border-bottom: 1px solid ${border}; }
+    td { font-size: 11px; text-align: center; padding: 6px 4px; border-bottom: 1px solid #e2e8f0; }
+    .subject { text-align: left; font-weight: 700; padding-left: 10px; }
+    .subNote { font-size: 8px; font-weight: 400; color: ${grey}; }
+    .paceNo { font-size: 8px; color: ${grey}; }
+    .paceScore { font-size: 13px; font-weight: 800; }
+    .empty { color: #cbd5e1; }
+    .total { font-weight: 800; color: ${accent}; font-size: 13px; }
+    .avg { font-weight: 800; color: ${brand}; font-size: 13px; }
+    .readingGrid { display: grid; grid-template-columns: repeat(4, 1fr); }
+    .readingBox { text-align: center; padding: 9px 4px; border-right: 1px solid #e2e8f0; }
+    .readingValue { font-size: 16px; font-weight: 800; color: ${brand}; }
+    .readingLabel { font-size: 8px; font-weight: 700; letter-spacing: .8px; color: ${grey}; text-transform: uppercase; margin-top: 2px; }
+    .keyLine { text-align: center; font-size: 9px; color: ${grey}; padding: 5px; }
+    .habitsFlex { display: flex; }
+    .habitCol { flex: 1; border-right: 1px solid #e2e8f0; }
+    .habitTitle { background: ${light}; color: ${brand}; font-size: 10px; font-weight: 800; padding: 6px 9px; }
+    .habitRow { display: flex; justify-content: space-between; gap: 6px; font-size: 10px; padding: 5px 9px; border-top: 1px solid #f1f5f9; }
+    .habitRow strong { color: ${brand}; font-size: 12px; }
+    .alphaTable td, .alphaTable th { font-size: 9px; padding: 4px; }
+    .left { text-align: left; padding-left: 9px; }
+    .strong { font-weight: 700; }
+    .rating { font-weight: 800; color: ${brand}; font-size: 11px; }
+    .alphaFoot { font-size: 10px; padding: 7px 9px; }
+    .italic { font-style: italic; margin-top: 3px; }
+    .comments { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; margin-bottom: 12px; }
+    .commentLabel { font-size: 9px; font-weight: 800; letter-spacing: 1px; color: ${brand}; text-transform: uppercase; }
+    .commentText { font-size: 11px; font-style: italic; min-height: 30px; margin: 4px 0 8px; }
+    .signLine { border-top: 1px solid #94a3b8; padding-top: 3px; font-size: 8px; color: ${grey}; letter-spacing: .6px; }
+    .footerScores { display: flex; gap: 6px; }
+    .footerBox { flex: 1; text-align: center; background: ${brand}; color: #fff; border-radius: 8px; padding: 8px 4px; }
+    .footerValue { font-size: 17px; font-weight: 800; }
+    .footerLabel { font-size: 8px; letter-spacing: 1px; opacity: .85; text-transform: uppercase; }
+    .bottomLine { display: flex; justify-content: space-between; margin-top: 12px; font-size: 8px; color: ${grey}; }
+    .powered { text-align: center; flex: 1; }
+    .powered strong { color: ${brand}; }
+  </style></head><body><div class="page">
+    <div class="header">
+      ${logoHtml}
+      <div class="schoolInfo">
+        <div class="schoolName">${esc(data.schoolName)}</div>
+        ${data.schoolMotto ? `<div class="motto">${esc(data.schoolMotto)}</div>` : ''}
+        ${data.schoolAddress ? `<div class="address">${esc(data.schoolAddress)}</div>` : ''}
+        <div class="reportTitle">ACE PROGRESS REPORT</div>
       </div>
-      <div style="text-align:center;">
-        <div style="font-size:8px;color:${textColorGrey};">NCE Score</div>
-        <div style="font-size:18px;font-weight:700;color:${orangeColor};margin-top:2px;">${D(fmtNum(r.nce_score))}</div>
+      ${passportHtml}
+    </div>
+
+    <div class="infoGrid">
+      <div class="infoBox"><div class="infoLabel">Student Name</div><div class="infoValue">${esc(data.studentName)}</div></div>
+      <div class="infoBox"><div class="infoLabel">Admission No</div><div class="infoValue">${esc(data.admissionNo || '-')}</div></div>
+      <div class="infoBox"><div class="infoLabel">Class</div><div class="infoValue">${esc(data.className || '-')}</div></div>
+      <div class="infoBox"><div class="infoLabel">Session</div><div class="infoValue">${esc(data.sessionName || '-')}</div></div>
+      <div class="infoBox"><div class="infoLabel">Term</div><div class="infoValue">${esc(data.termName || '-')}</div></div>
+      <div class="infoBox"><div class="infoLabel">Term Ends</div><div class="infoValue">${esc(data.termEndDate || '-')}</div></div>
+      <div class="infoBox"><div class="infoLabel">Next Term Begins</div><div class="infoValue">${esc(data.nextTermBegins || '-')}</div></div>
+      <div class="infoBox"><div class="infoLabel">Days in Term / Absent</div><div class="infoValue">${fmt(r?.day_in_term)} / ${fmt(r?.days_absent)}</div></div>
+    </div>
+
+    <div class="summaryStrip">
+      <div class="summaryBox"><div class="summaryValue">${allScores.length}</div><div class="summaryLabel">Total PACEs</div></div>
+      <div class="summaryBox"><div class="summaryValue">${fmt(overallTotal)}</div><div class="summaryLabel">Total Score</div></div>
+      <div class="summaryBox"><div class="summaryValue">${fmt(overallAvg)}</div><div class="summaryLabel">Overall Average</div></div>
+    </div>
+
+    <section class="card">
+      <div class="cardHead">PACE SCORES</div>
+      <table>
+        <tr><th style="text-align:left;padding-left:10px;">Subject</th>${paceHead}<th>Total</th><th>Avg</th></tr>
+        ${paceRows || '<tr><td colspan="4">No PACE scores recorded</td></tr>'}
+      </table>
+    </section>
+
+    ${alphabetHtml}
+
+    <section class="card">
+      <div class="cardHead">READING PROGRESS</div>
+      <div class="readingGrid">
+        <div class="readingBox"><div class="readingValue">${fmt(r?.reading_wpm)}</div><div class="readingLabel">Words Per Minute</div></div>
+        <div class="readingBox"><div class="readingValue">${fmt(r?.reading_comprehension)}</div><div class="readingLabel">Comprehension</div></div>
+        <div class="readingBox"><div class="readingValue">${fmt(r?.reading_composite)}</div><div class="readingLabel">Composite</div></div>
+        <div class="readingBox"><div class="readingValue">${esc(r?.reading_progress || '-')}</div><div class="readingLabel">Reading Level</div></div>
       </div>
-      <div style="text-align:center;">
-        <div style="font-size:8px;color:${textColorGrey};">Total</div>
-        <div style="font-size:18px;font-weight:700;color:${passColor};margin-top:2px;">${D(fmtNum(r.total_score))}</div>
+    </section>
+
+    <section class="card">
+      <div class="cardHead">DESIRABLE HABITS AND TRAITS</div>
+      <div class="keyLine">E Excellent &nbsp; G Good &nbsp; S Satisfactory &nbsp; N Needs Improvement</div>
+      <div class="habitsFlex">${habitsHtml}</div>
+    </section>
+
+    <div class="comments">
+      <div>
+        <div class="commentLabel">Supervisor Comment</div>
+        <div class="commentText">${esc(r?.supervisor_comment || '-')}</div>
+        <div class="signLine">SUPERVISOR SIGNATURE</div>
       </div>
-    </div>` : ''
+      <div>
+        <div class="commentLabel">Principal Comment</div>
+        <div class="commentText">${esc(r?.principal_comment || '-')}</div>
+        <div class="signLine">PRINCIPAL SIGNATURE</div>
+      </div>
+    </div>
 
-  const html = [
-    '<!DOCTYPE html>',
-    '<html lang="en">',
-    '<head>',
-    '<meta charset="utf-8">',
-    '<title>' + D(fileName) + '</title>',
-    '<style>',
-    '* { box-sizing: border-box; }',
-    '@page { size: A4; margin: 0; }',
-    'body { padding: 10mm; font-family: "Helvetica Neue", Arial, sans-serif; color: #111827; margin: 0; padding: 0; background: #e5e7eb; }',
-    '.page { max-width: 800px; margin: 20px auto; background: white; padding: 24px 28px; box-shadow: 0 10px 40px rgba(0,0,0,0.1); position: relative; overflow: hidden; }',
-    '@media print { body { background: white; } .page { box-shadow: none; margin: 0; padding: 0; max-width: none; } .no-print { display: none !important; } }',
-    '.toolbar { max-width: 800px; margin: 20px auto 0; padding: 12px 16px; background: white; border-radius: 8px; box-shadow: 0 2px 8px rgba(0,0,0,0.05); display: flex; gap: 10px; align-items: center; }',
-    '.toolbar button { padding: 8px 16px; border: none; border-radius: 6px; font-size: 13px; font-weight: 600; cursor: pointer; }',
-    '.btn-print { background: ' + brand + '; color: white; }',
-    '.btn-back { background: #f1f5f9; color: #475569; }',
-    'table.pace-table { border-collapse: collapse; width: 100%; }',
-    'table.pace-table th { background: ' + brand + '; color: white; font-size: 9px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.3px; border: 0.5px solid ' + brand + '; }',
-    '</style>',
-    '</head>',
-    '<body>',
-    '<div class="toolbar no-print">',
-    '<button class="btn-back" onclick="parent.closePrintFrame()">← Back</button>',
-    '<button class="btn-print" onclick="window.print()">🖨️ Print / Save as PDF</button>',
-    '<span style="margin-left:auto;font-size:11px;color:#94a3b8;">' + D(fileName) + '</span>',
-    '</div>',
-    '<div class="page">',
-    watermark,
-    '<div style="position:relative;z-index:1;">',
-    // ─── 1. SCHOOL HEADER ───
-    '<div style="display:flex;align-items:center;gap:14px;padding-bottom:6px;border-bottom:2px solid ' + brand + ';">',
-    '<div style="flex:1;text-align:center;">',
-    '<div style="font-size:18px;font-weight:700;color:#111827;">' + D(data.schoolName) + '</div>',
-    data.schoolMotto ? '<div style="font-size:11px;color:' + textColorGrey + ';margin-top:2px;">' + D(data.schoolMotto) + '</div>' : '',
-    data.schoolAddress ? '<div style="font-size:10px;color:' + textColorGrey + ';margin-top:2px;">' + D(data.schoolAddress) + '</div>' : '',
-    '</div>',
-    headerLogo,
-    '</div>',
-    '<div style="height:8px;"></div>',
-    // ─── 2. STUDENT INFO (passport + centered info) ───
-    '<div style="display:flex;align-items:flex-start;gap:14px;padding:6px 0;">',
-    passportHtml,
-    '<div style="flex:1;text-align:center;display:flex;flex-direction:column;justify-content:center;height:104px;">',
-    '<div style="font-size:15px;font-weight:700;color:' + brand + ';letter-spacing:1.5px;">ACE PROGRESS REPORT</div>',
-    '<div style="height:4px;"></div>',
-    '<div style="font-size:9px;"><span style="font-weight:700;">Name:</span> ' + D(data.studentName) + ' &nbsp;&nbsp; <span style="font-weight:700;">Adm No:</span> ' + D(data.admissionNo || '-') + '</div>',
-    '<div style="height:2px;"></div>',
-    '<div style="font-size:9px;"><span style="font-weight:700;">Session:</span> ' + D(data.sessionName || '-') + ' &nbsp;&nbsp; <span style="font-weight:700;">Term:</span> ' + D(data.termName || '-') + '</div>',
-    '<div style="font-size:9px;"><span style="font-weight:700;">Term Ends:</span> ' + D(data.termEndDate || '—') + ' &nbsp;&nbsp; <span style="font-weight:700;">Next Term:</span> ' + D(data.nextTermBegins || '—') + '</div>',
-    '</div>',
-    '</div>',
-    '<div style="height:10px;"></div>',
-    // ─── 3. PACE TABLE ───
-    '<table class="pace-table">',
-    '<thead><tr>' + paceHeaderCells.join('') + '</tr></thead>',
-    '<tbody>' + paceRowsHtml + '</tbody>',
-    '</table>',
-    '<div style="height:12px;"></div>',
-    // ─── 4. READING PROGRESS CARD ───
-    '<div style="border:0.5px solid ' + borderColor + ';border-radius:4px;overflow:hidden;">',
-    '<div style="background:' + brand + ';color:white;padding:6px;text-align:center;font-size:11px;font-weight:700;letter-spacing:1.5px;">READING PROGRESS</div>',
-    '<table style="width:100%;border-collapse:collapse;">',
-    readingRows,
-    '</table>',
-    '<div style="padding:6px 8px 8px;">',
-    supervisorCommentHtml,
-    principalCommentHtml,
-    '</div>',
-    '</div>',
-    // ─── 5. FOOTER SCORES CARD ───
-    footerCardHtml,
-    '<div style="text-align:center;font-size:7px;color:' + textColorGrey + ';margin-top:14px;position:relative;z-index:1;">Generated on ' + new Date().toLocaleString() + '</div>',
-    '</div>',
-    '</div>',
-    '</body>',
-    '</html>'
-  ].join('\n')
+    <div class="footerScores">
+      <div class="footerBox"><div class="footerValue">${fmt(r?.hacs_score)}</div><div class="footerLabel">HACS Score</div></div>
+      <div class="footerBox"><div class="footerValue">${fmt(r?.nce_score)}</div><div class="footerLabel">NCE Score</div></div>
+      <div class="footerBox"><div class="footerValue">${fmt(r?.total_score)}</div><div class="footerLabel">Total Score</div></div>
+    </div>
 
-  // Open in same tab
-  // Use iframe overlay to avoid breaking app navigation
-  const existingFrame = document.getElementById('print-overlay-frame')
-  if (existingFrame) existingFrame.remove()
+    <div class="bottomLine">
+      <div>Generated on ${new Date().toLocaleString()}</div>
+      <div class="powered">Powered by <strong>Dutycall Media</strong></div>
+      <div>${esc(data.schoolName)}</div>
+    </div>
+  </div></body></html>`
 
+  const existing = document.getElementById('print-overlay-frame')
+  if (existing) existing.remove()
   const frame = document.createElement('iframe')
   frame.id = 'print-overlay-frame'
-  frame.style.position = 'fixed'
   frame.style.position = 'fixed'
   frame.style.right = '0'
   frame.style.bottom = '0'
@@ -291,22 +278,20 @@ export function printAceReportCard(data: AceReportData) {
   frame.style.height = '0'
   frame.style.border = '0'
   frame.style.zIndex = '-1'
-
   document.body.appendChild(frame)
-
-  const frameDoc = frame.contentWindow.document
-  frameDoc.open()
-  frameDoc.write(html)
-  frameDoc.close()
-
+  const doc = frame.contentWindow?.document
+  if (!doc) return
+  doc.open()
+  doc.write(html)
+  doc.close()
   setTimeout(() => {
     const originalTitle = document.title
-    document.title = fileName
-    frame.contentWindow.focus()
-    frame.contentWindow.print()
+    document.title = (data.studentName || 'Student').replace(/\s+/g, '_') + '_ACE_Report'
+    frame.contentWindow?.focus()
+    frame.contentWindow?.print()
     setTimeout(() => {
       document.title = originalTitle
       frame.remove()
     }, 1000)
-  }, 500)
+  }, 600)
 }

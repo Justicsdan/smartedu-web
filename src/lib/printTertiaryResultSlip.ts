@@ -1,86 +1,73 @@
 import { getClassOfDegree, type ProgrammeType } from '../utils/tertiaryGrading'
 
 export interface PrintableResultRow {
-  id: string | number;
-  code: string;
-  title: string;
-  units: number;
-  score: number | string | null | undefined;
-  grade: string;
-  gp: number;
-  qp: number;
-  ijmbPoints: number;
-  remark?: string | null;
-  isIjmb: boolean;
+  id: string | number
+  code: string
+  title: string
+  units: number
+  score: number | string | null | undefined
+  grade: string
+  gp: number
+  qp: number
+  ijmbPoints: number
+  remark?: string | null
+  isIjmb: boolean
 }
 
 export interface PrintableSemesterBlock {
-  key: string;
-  name: string;
-  isIjmb: boolean;
-  gpa: number | null;
-  units: number;
-  ijmbPoints: number;
-  rows: PrintableResultRow[];
+  key: string
+  name: string
+  isIjmb: boolean
+  gpa: number | null
+  units: number
+  ijmbPoints: number
+  rows: PrintableResultRow[]
 }
 
 export interface TertiaryResultSlipPayload {
-  institutionName: string;
-  institutionMotto?: string | null;
-  institutionAddress?: string | null;
-  institutionType?: string | null;
-  logoUrl?: string | null;
-  passportUrl?: string | null;
-  watermarkText?: string | null;
-  programmeType: ProgrammeType;
-  studentName: string;
-  matricNumber?: string | null;
-  department?: string | null;
-  level?: string | number | null;
-  totalUnits: number;
-  totalQP: number;
-  totalIjmbPoints: number;
-  blocks: PrintableSemesterBlock[];
-}
-
-interface DrawOp {
-  raw: string;
+  institutionName: string
+  institutionMotto?: string | null
+  institutionAddress?: string | null
+  institutionType?: string | null
+  logoUrl?: string | null
+  passportUrl?: string | null
+  watermarkText?: string | null
+  programmeType: ProgrammeType
+  studentName: string
+  matricNumber?: string | null
+  faculty?: string | null
+  department?: string | null
+  level?: string | number | null
+  sessionName?: string | null
+  totalUnits: number
+  totalQP: number
+  totalIjmbPoints: number
+  blocks: PrintableSemesterBlock[]
 }
 
 interface InstitutionSpec {
-  docTitle: string;
-  termLabel: string;
-  standingLabel: string;
-  unitHeader: string;
-  signatory: string;
-  accentRgb: [number, number, number];
-  bannerFillRgb: [number, number, number];
-  bannerStrokeRgb: [number, number, number];
-  bannerTextRgb: [number, number, number];
+  docTitle: string
+  termLabel: string
+  standingLabel: string
+  unitHeader: string
+  signatory: string
+  accent: string
+  accentDark: string
+  bannerBg: string
+  bannerBorder: string
+  bannerText: string
+  gradient: string
 }
-
-const PAGE_W = 595.28;
-const PAGE_H = 841.89;
-const MARGIN = 36;
-const CONTENT_W = PAGE_W - MARGIN * 2;
 
 function safeStr(v: unknown, fallback = 'N/A'): string {
-  const s = String(v ?? '').trim();
-  return s.length > 0 ? s : fallback;
-}
-
-function pdfText(v: unknown, fallback = ''): string {
-  return safeStr(v, fallback)
-    .replace(/[^\x20-\x7E]/g, '-')
-    .replace(/\\/g, '\\\\')
-    .replace(/\(/g, '\\(')
-    .replace(/\)/g, '\\)');
+  const s = String(v ?? '').trim()
+  return s.length > 0 ? s : fallback
 }
 
 function fitText(text: string, maxChars: number): string {
-  const clean = safeStr(text, '');
-  if (clean.length <= maxChars) return clean;
-  return maxChars > 3 ? `${clean.slice(0, maxChars - 3)}...` : clean.slice(0, maxChars);
+  const clean = safeStr(text, '')
+  if (clean.length <= maxChars) return clean
+  return maxChars > 3 ? `${clean.slice(0, maxChars - 3)}...` : clean.slice(0, maxChars)
 }
 
 function getInstitutionSpec(rawType: string | null | undefined, programmeType: ProgrammeType): InstitutionSpec {
@@ -91,14 +78,15 @@ function getInstitutionSpec(rawType: string | null | undefined, programmeType: P
       standingLabel: 'IJMB STANDING',
       unitHeader: 'Units',
       signatory: 'IJMB Coordinator / Examinations Officer',
-      accentRgb: [0.298, 0.114, 0.584],
-      bannerFillRgb: [0.961, 0.953, 1.0],
-      bannerStrokeRgb: [0.867, 0.839, 0.996],
-      bannerTextRgb: [0.231, 0.027, 0.392],
-    };
+      accent: '#4c1d95',
+      accentDark: '#2e1065',
+      bannerBg: '#f5f3ff',
+      bannerBorder: '#ddd6fe',
+      bannerText: '#3b0764',
+      gradient: 'linear-gradient(90deg, #4c1d95 0%, #7c3aed 50%, #a855f7 100%)',
+    }
   }
-
-  const normalized = safeStr(rawType, 'university').toLowerCase().replace(/\s+/g, '_');
+  const normalized = safeStr(rawType, 'university').toLowerCase().replace(/\s+/g, '_')
   switch (normalized) {
     case 'polytechnic':
       return {
@@ -107,11 +95,13 @@ function getInstitutionSpec(rawType: string | null | undefined, programmeType: P
         standingLabel: 'CLASS / STANDING',
         unitHeader: 'CU',
         signatory: 'Registrar / Examinations Officer',
-        accentRgb: [0.118, 0.251, 0.686],
-        bannerFillRgb: [0.937, 0.965, 1.0],
-        bannerStrokeRgb: [0.749, 0.859, 0.996],
-        bannerTextRgb: [0.118, 0.227, 0.541],
-      };
+        accent: '#1e40af',
+        accentDark: '#1e3a8a',
+        bannerBg: '#eff6ff',
+        bannerBorder: '#bfdbfe',
+        bannerText: '#1e3a8a',
+        gradient: 'linear-gradient(90deg, #1e40af 0%, #2563eb 50%, #60a5fa 100%)',
+      }
     case 'college_of_education':
       return {
         docTitle: 'NCE ACADEMIC RESULT STATEMENT',
@@ -119,11 +109,13 @@ function getInstitutionSpec(rawType: string | null | undefined, programmeType: P
         standingLabel: 'NCE CLASSIFICATION',
         unitHeader: 'CU',
         signatory: 'Academic Secretary / Examinations Officer',
-        accentRgb: [0.024, 0.467, 0.345],
-        bannerFillRgb: [0.925, 0.992, 0.961],
-        bannerStrokeRgb: [0.651, 0.945, 0.816],
-        bannerTextRgb: [0.024, 0.373, 0.275],
-      };
+        accent: '#065f46',
+        accentDark: '#064e3b',
+        bannerBg: '#ecfdf5',
+        bannerBorder: '#a7f3d0',
+        bannerText: '#064e3b',
+        gradient: 'linear-gradient(90deg, #065f46 0%, #10b981 50%, #34d399 100%)',
+      }
     case 'monotechnic':
       return {
         docTitle: 'DIPLOMA ACADEMIC RESULT SLIP',
@@ -131,11 +123,13 @@ function getInstitutionSpec(rawType: string | null | undefined, programmeType: P
         standingLabel: 'DIPLOMA STANDING',
         unitHeader: 'CU',
         signatory: 'Registrar / Academic Registry',
-        accentRgb: [0.122, 0.314, 0.475],
-        bannerFillRgb: [0.941, 0.969, 0.988],
-        bannerStrokeRgb: [0.776, 0.878, 0.949],
-        bannerTextRgb: [0.098, 0.247, 0.376],
-      };
+        accent: '#1e3a5f',
+        accentDark: '#172a4a',
+        bannerBg: '#f0f7ff',
+        bannerBorder: '#c6d9f0',
+        bannerText: '#183052',
+        gradient: 'linear-gradient(90deg, #1e3a5f 0%, #2d5a87 50%, #4a8bbf 100%)',
+      }
     case 'nursing_school':
       return {
         docTitle: 'NURSING ACADEMIC RESULT STATEMENT',
@@ -143,11 +137,13 @@ function getInstitutionSpec(rawType: string | null | undefined, programmeType: P
         standingLabel: 'ASSESSMENT STANDING',
         unitHeader: 'Hrs/CU',
         signatory: 'Principal / Head of Examinations',
-        accentRgb: [0.706, 0.141, 0.267],
-        bannerFillRgb: [0.996, 0.945, 0.957],
-        bannerStrokeRgb: [0.992, 0.804, 0.835],
-        bannerTextRgb: [0.533, 0.086, 0.192],
-      };
+        accent: '#b4234b',
+        accentDark: '#881337',
+        bannerBg: '#fff1f2',
+        bannerBorder: '#fecdd3',
+        bannerText: '#881337',
+        gradient: 'linear-gradient(90deg, #881337 0%, #e11d48 50%, #fb7185 100%)',
+      }
     case 'university':
     default:
       return {
@@ -156,11 +152,13 @@ function getInstitutionSpec(rawType: string | null | undefined, programmeType: P
         standingLabel: 'CLASS OF DEGREE',
         unitHeader: 'CU',
         signatory: 'Registrar / Examinations Officer',
-        accentRgb: [0.298, 0.114, 0.584],
-        bannerFillRgb: [0.961, 0.953, 1.0],
-        bannerStrokeRgb: [0.867, 0.839, 0.996],
-        bannerTextRgb: [0.231, 0.027, 0.392],
-      };
+        accent: '#4c1d95',
+        accentDark: '#1e3a8a',
+        bannerBg: '#f5f3ff',
+        bannerBorder: '#ddd6fe',
+        bannerText: '#3b0764',
+        gradient: 'linear-gradient(90deg, #1e3a8a 0%, #4c1d95 50%, #7c3aed 100%)',
+      }
   }
 }
 
@@ -168,518 +166,273 @@ function buildSlipFilename(payload: TertiaryResultSlipPayload): string {
   const idPart = (payload.matricNumber || payload.studentName || 'Student')
     .trim()
     .replace(/[^a-zA-Z0-9_-]+/g, '_')
-    .replace(/^_+|_+$/g, '');
+    .replace(/^_+|_+$/g, '')
   const typePart = safeStr(payload.institutionType || payload.programmeType, 'RESULT')
     .toUpperCase()
-    .replace(/[^A-Z0-9_-]+/g, '_');
-  return `Result_Slip_${idPart || 'Student'}_${typePart}.pdf`;
+    .replace(/[^A-Z0-9_-]+/g, '_')
+  return `Result_Slip_${idPart || 'Student'}_${typePart}.pdf`
 }
 
-function toPdfY(topY: number): number {
-  return PAGE_H - topY;
-}
-
-function addRect(
-  ops: DrawOp[],
-  x: number,
-  topY: number,
-  w: number,
-  h: number,
-  opts: { fill?: [number, number, number]; stroke?: [number, number, number]; lineWidth?: number }
-): void {
-  const yBottom = PAGE_H - (topY + h);
-  const lw = opts.lineWidth ?? 0.8;
-  const rectPath = `${x.toFixed(1)} ${yBottom.toFixed(1)} ${w.toFixed(1)} ${h.toFixed(1)} re`;
-  if (opts.fill) {
-    ops.push({
-      raw: [
-        'q',
-        `${opts.fill[0].toFixed(3)} ${opts.fill[1].toFixed(3)} ${opts.fill[2].toFixed(3)} rg`,
-        rectPath,
-        'f',
-        'Q',
-      ].join('\n'),
-    });
-  }
-  if (opts.stroke) {
-    ops.push({
-      raw: [
-        'q',
-        `${lw} w`,
-        `${opts.stroke[0].toFixed(3)} ${opts.stroke[1].toFixed(3)} ${opts.stroke[2].toFixed(3)} RG`,
-        rectPath,
-        'S',
-        'Q',
-      ].join('\n'),
-    });
-  }
-}
-
-function addLine(
-  ops: DrawOp[],
-  x1: number,
-  topY1: number,
-  x2: number,
-  topY2: number,
-  stroke: [number, number, number] = [0.796, 0.835, 0.882],
-  lineWidth = 0.6
-): void {
-  ops.push({
-    raw: [
-      'q',
-      `${lineWidth} w`,
-      `${stroke[0].toFixed(3)} ${stroke[1].toFixed(3)} ${stroke[2].toFixed(3)} RG`,
-      `${x1.toFixed(1)} ${toPdfY(topY1).toFixed(1)} m ${x2.toFixed(1)} ${toPdfY(topY2).toFixed(1)} l S`,
-      'Q',
-    ].join('\n'),
-  });
-}
-
-function addText(
-  ops: DrawOp[],
-  text: string,
-  x: number,
-  topY: number,
-  opts: {
-    size?: number;
-    bold?: boolean;
-    color?: [number, number, number];
-    align?: 'left' | 'center' | 'right';
-  } = {}
-): void {
-  const size = opts.size ?? 8.5;
-  const font = opts.bold ? '/F2' : '/F1';
-  const [r, g, b] = opts.color ?? [0.059, 0.09, 0.165];
-  const escaped = pdfText(text, '');
-  const approxW = escaped.length * size * 0.48;
-  let drawX = x;
-  if (opts.align === 'center') drawX = x - approxW / 2;
-  else if (opts.align === 'right') drawX = x - approxW;
-
-  ops.push({
-    raw: [
-      'BT',
-      `${font} ${size} Tf`,
-      `${r.toFixed(3)} ${g.toFixed(3)} ${b.toFixed(3)} rg`,
-      `${Math.max(MARGIN, drawX).toFixed(1)} ${toPdfY(topY).toFixed(1)} Td`,
-      `(${escaped}) Tj`,
-      'ET',
-    ].join('\n'),
-  });
-}
-
-function assemblePdf(pagesOps: DrawOp[][]): Uint8Array {
-  const pageCount = pagesOps.length;
-  const pageIds = pagesOps.map((_, idx) => 4 + idx * 2);
-  const contentIds = pagesOps.map((_, idx) => 5 + idx * 2);
-
-  const objects: string[] = [
-    '1 0 obj\n<< /Type /Catalog /Pages 2 0 R >>\nendobj\n',
-    `2 0 obj\n<< /Type /Pages /Kids [${pageIds.map((id) => `${id} 0 R`).join(' ')}] /Count ${pageCount} >>\nendobj\n`,
-    '3 0 obj\n<< /Font << /F1 << /Type /Font /Subtype /Type1 /BaseFont /Helvetica >> /F2 << /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold >> >> >>\nendobj\n',
-  ];
-
-  for (let i = 0; i < pageCount; i++) {
-    const stream = pagesOps[i].map((o) => o.raw).join('\n');
-    objects.push(
-      `${pageIds[i]} 0 obj\n<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${PAGE_W} ${PAGE_H}] /Resources 3 0 R /Contents ${contentIds[i]} 0 R >>\nendobj\n`
-    );
-    objects.push(
-      `${contentIds[i]} 0 obj\n<< /Length ${stream.length} >>\nstream\n${stream}\nendstream\nendobj\n`
-    );
-  }
-
-  let pdf = '%PDF-1.4\n';
-  const offsets: number[] = [0];
-  for (const obj of objects) {
-    offsets.push(pdf.length);
-    pdf += obj;
-  }
-  const xrefStart = pdf.length;
-  pdf += `xref\n0 ${objects.length + 1}\n0000000000 65535 f \n`;
-  for (let i = 1; i <= objects.length; i++) {
-    pdf += `${String(offsets[i]).padStart(10, '0')} 00000 n \n`;
-  }
-  pdf += `trailer\n<< /Size ${objects.length + 1} /Root 1 0 R >>\nstartxref\n${xrefStart}\n%%EOF`;
-
-  const bytes = new Uint8Array(pdf.length);
-  for (let i = 0; i < pdf.length; i++) {
-    bytes[i] = pdf.charCodeAt(i) & 0xff;
-  }
-  return bytes;
-}
-
-function drawWatermark(ops: DrawOp[], wmLabel: string): void {
-  const label = pdfText(fitText(wmLabel.toUpperCase(), 24), 'ACADEMIC RESULT SLIP');
-  const fontSize = 18;
-  const approxWidth = label.length * fontSize * 0.52;
-  const centerX = PAGE_W / 2 - (approxWidth * 0.866) / 2;
-  const centerY = PAGE_H / 2 - (approxWidth * 0.5) / 2;
-  ops.push({
-    raw: [
-      'q',
-      '0.945 0.935 0.975 rg',
-      `BT /F2 ${fontSize} Tf 0.866 0.5 -0.5 0.866 ${centerX.toFixed(1)} ${centerY.toFixed(1)} Tm`,
-      `(${label}) Tj`,
-      'ET',
-      'Q',
-    ].join('\n'),
-  });
+function escapeHtml(text: string): string {
+  return text
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
 }
 
 export async function printTertiaryResultSlip(payload: TertiaryResultSlipPayload): Promise<void> {
-  const schoolName = safeStr(payload.institutionName, 'Tertiary Institution');
-  const schoolType = safeStr(payload.institutionType, 'university');
-  const spec = getInstitutionSpec(schoolType, payload.programmeType);
-  const wmText = safeStr(payload.watermarkText, schoolName);
-  const isIjmb = payload.programmeType === 'ijmb';
+  const schoolName = safeStr(payload.institutionName, 'Tertiary Institution')
+  const schoolType = safeStr(payload.institutionType, 'university')
+  const spec = getInstitutionSpec(schoolType, payload.programmeType)
+  const isIjmb = payload.programmeType === 'ijmb'
 
-  const pages: DrawOp[][] = [[]];
-  let ops = pages[0];
-  drawWatermark(ops, wmText);
+  const cgpa = payload.totalUnits > 0 ? payload.totalQP / payload.totalUnits : 0
+  const standing = payload.totalUnits > 0 ? getClassOfDegree(schoolType, cgpa, 'degree') : 'N/A'
 
-  // Top accent bar
-  addRect(ops, MARGIN, 28, CONTENT_W, 5, { fill: spec.accentRgb });
+  const logoHtml = payload.logoUrl
+    ? `<img src="${payload.logoUrl}" alt="Logo" style="width:78px;height:78px;object-fit:contain;border-radius:14px;background:white;box-shadow:0 4px 16px rgba(0,0,0,0.08);border:1px solid #e2e8f0;padding:4px;" />`
+    : `<div style="width:78px;height:78px;border-radius:14px;background:linear-gradient(135deg,#f8fafc,#f1f5f9);border:1.5px dashed #cbd5e1;display:flex;align-items:center;justify-content:center;flex-direction:column;gap:2px;"><span style="font-size:10px;font-weight:800;color:#94a3b8;letter-spacing:0.5px;">SCHOOL</span><span style="font-size:10px;font-weight:800;color:#94a3b8;">LOGO</span></div>`
 
-  // Logo frame (top-left)
-  const logoSize = 54;
-  const logoTop = 42;
-  addRect(ops, MARGIN, logoTop, logoSize, logoSize, {
-    fill: [0.973, 0.98, 0.988],
-    stroke: [0.580, 0.640, 0.720],
-    lineWidth: 0.75,
-  });
-  addText(ops, 'SCHOOL', MARGIN + logoSize / 2, logoTop + 24, {
-    size: 7.5,
-    bold: true,
-    color: [0.392, 0.455, 0.545],
-    align: 'center',
-  });
-  addText(ops, 'LOGO', MARGIN + logoSize / 2, logoTop + 34, {
-    size: 7.5,
-    bold: true,
-    color: [0.392, 0.455, 0.545],
-    align: 'center',
-  });
+  const passportHtml = payload.passportUrl
+    ? `<div style="position:relative;"><img src="${payload.passportUrl}" alt="Passport" style="width:104px;height:126px;object-fit:cover;border-radius:12px;border:2.5px solid ${spec.accent};box-shadow:0 10px 24px rgba(0,0,0,0.16);" /><div style="position:absolute;bottom:-6px;left:50%;transform:translateX(-50%);background:${spec.accent};color:white;font-size:7px;font-weight:800;padding:2px 8px;border-radius:999px;letter-spacing:0.5px;white-space:nowrap;">PASSPORT</div></div>`
+    : `<div style="width:104px;height:126px;border-radius:12px;background:linear-gradient(135deg,#f8fafc,#eef2ff);border:1.5px dashed #cbd5e1;display:flex;align-items:center;justify-content:center;flex-direction:column;gap:3px;"><span style="font-size:22px;">🪪</span><span style="font-size:9px;font-weight:800;color:#94a3b8;">NO PHOTO</span></div>`
 
-  // Institution header text
-  const centerX = MARGIN + logoSize + 12 + (CONTENT_W - logoSize - 12) / 2;
-  addText(ops, fitText(schoolName.toUpperCase(), 48), centerX, 55, {
-    size: 13.5,
-    bold: true,
-    color: spec.accentRgb,
-    align: 'center',
-  });
+  const watermarkHtml = payload.logoUrl
+    ? `<div style="position:fixed;top:50%;left:50%;transform:translate(-50%,-50%);width:600px;height:600px;opacity:0.07;pointer-events:none;z-index:0;display:flex;align-items:center;justify-content:center;"><img src="${payload.logoUrl}" style="width:100%;height:100%;object-fit:contain;" /></div>`
+    : `<div style="position:fixed;top:50%;left:50%;transform:translate(-50%,-50%) rotate(-32deg);font-size:44px;font-weight:900;color:${spec.accent};opacity:0.05;pointer-events:none;z-index:0;letter-spacing:10px;white-space:nowrap;">${escapeHtml((payload.watermarkText || schoolName).toUpperCase())}</div>`
 
-  let y = 71;
-  if (payload.institutionMotto) {
-    addText(ops, fitText(`"${payload.institutionMotto}"`, 64), centerX, y, {
-      size: 8.5,
-      color: [0.278, 0.333, 0.412],
-      align: 'center',
-    });
-    y += 12;
-  }
-  if (payload.institutionAddress) {
-    addText(ops, fitText(payload.institutionAddress, 72), centerX, y, {
-      size: 8,
-      color: [0.392, 0.455, 0.545],
-      align: 'center',
-    });
-    y += 12;
-  }
+  const facultyVal = payload.faculty ? fitText(payload.faculty, 28) : 'N/A'
+  const deptVal = payload.department ? fitText(payload.department, 28) : 'N/A'
+  const sessionVal = payload.sessionName ? fitText(payload.sessionName, 40) : null
 
-  // Document banner
-  const bannerTop = Math.max(106, y + 4);
-  addRect(ops, MARGIN, bannerTop, CONTENT_W, 20, {
-    fill: spec.bannerFillRgb,
-    stroke: spec.bannerStrokeRgb,
-    lineWidth: 0.6,
-  });
-  addText(ops, spec.docTitle, MARGIN + CONTENT_W / 2, bannerTop + 13, {
-    size: 9.5,
-    bold: true,
-    color: spec.bannerTextRgb,
-    align: 'center',
-  });
+  const bioGridHtml = `
+    <div style="border:1px solid #cbd5e1;border-radius:12px;overflow:hidden;background:white;box-shadow:0 2px 8px rgba(0,0,0,0.04);">
+      <div style="display:grid;grid-template-columns:92px 1fr 92px 1fr;gap:0;">
+        <div style="padding:10px 10px;background:#f8fafc;font-size:10px;font-weight:800;color:#475569;letter-spacing:0.4px;border-bottom:1px solid #e2e8f0;border-right:1px solid #e2e8f0;">STUDENT NAME</div>
+        <div style="padding:10px 10px;background:white;font-size:11px;font-weight:800;color:#0f172a;border-bottom:1px solid #e2e8f0;border-right:1px solid #e2e8f0;">${escapeHtml(fitText(payload.studentName, 32))}</div>
+        <div style="padding:10px 10px;background:#f8fafc;font-size:10px;font-weight:800;color:#475569;letter-spacing:0.4px;border-bottom:1px solid #e2e8f0;border-right:1px solid #e2e8f0;">MATRIC NO</div>
+        <div style="padding:10px 10px;background:white;font-size:11px;font-weight:600;color:#0f172a;border-bottom:1px solid #e2e8f0;">${escapeHtml(fitText(payload.matricNumber || 'N/A', 22))}</div>
+        
+        <div style="padding:10px 10px;background:#f8fafc;font-size:10px;font-weight:800;color:#475569;letter-spacing:0.4px;border-bottom:1px solid #e2e8f0;border-right:1px solid #e2e8f0;">FACULTY</div>
+        <div style="padding:10px 10px;background:white;font-size:11px;font-weight:600;color:#0f172a;border-bottom:1px solid #e2e8f0;border-right:1px solid #e2e8f0;">${escapeHtml(facultyVal)}</div>
+        <div style="padding:10px 10px;background:#f8fafc;font-size:10px;font-weight:800;color:#475569;letter-spacing:0.4px;border-bottom:1px solid #e2e8f0;border-right:1px solid #e2e8f0;">DEPARTMENT</div>
+        <div style="padding:10px 10px;background:white;font-size:11px;font-weight:600;color:#0f172a;border-bottom:1px solid #e2e8f0;">${escapeHtml(deptVal)}</div>
+        
+        <div style="padding:10px 10px;background:#f8fafc;font-size:10px;font-weight:800;color:#475569;letter-spacing:0.4px;border-bottom:${sessionVal ? '1px solid #e2e8f0' : 'none'};border-right:1px solid #e2e8f0;">LEVEL</div>
+        <div style="padding:10px 10px;background:white;font-size:11px;font-weight:600;color:#0f172a;border-bottom:${sessionVal ? '1px solid #e2e8f0' : 'none'};border-right:1px solid #e2e8f0;">${escapeHtml(payload.level ? `${payload.level} Level` : 'N/A')}</div>
+        <div style="padding:10px 10px;background:#f8fafc;font-size:10px;font-weight:800;color:#475569;letter-spacing:0.4px;border-bottom:${sessionVal ? '1px solid #e2e8f0' : 'none'};border-right:1px solid #e2e8f0;">PROGRAMME</div>
+        <div style="padding:10px 10px;background:white;font-size:11px;font-weight:600;color:#0f172a;text-transform:uppercase;border-bottom:${sessionVal ? '1px solid #e2e8f0' : 'none'};">${escapeHtml(payload.programmeType)}</div>
+        ${sessionVal ? `
+        <div style="padding:10px 10px;background:#f8fafc;font-size:10px;font-weight:800;color:#475569;letter-spacing:0.4px;border-right:1px solid #e2e8f0;">SESSION</div>
+        <div style="padding:10px 10px;background:white;font-size:11px;font-weight:600;color:#0f172a;grid-column:span 3;">${escapeHtml(sessionVal)}</div>
+        ` : ``}
+      </div>
+    </div>
+  `
 
-  // Passport box + Student Bio Grid
-  const bioTop = bannerTop + 28;
-  const passW = 64;
-  const passH = 74;
-  addRect(ops, MARGIN, bioTop, passW, passH, {
-    fill: [0.973, 0.98, 0.988],
-    stroke: [0.580, 0.640, 0.720],
-    lineWidth: 0.75,
-  });
-  addText(ops, 'PASSPORT', MARGIN + passW / 2, bioTop + 34, {
-    size: 7.5,
-    bold: true,
-    color: [0.392, 0.455, 0.545],
-    align: 'center',
-  });
-  addText(ops, 'PHOTO', MARGIN + passW / 2, bioTop + 44, {
-    size: 7.5,
-    bold: true,
-    color: [0.392, 0.455, 0.545],
-    align: 'center',
-  });
-
-  const gridX = MARGIN + passW + 10;
-  const gridW = CONTENT_W - passW - 10;
-  const rowH = passH / 3;
-  const c1W = 74;
-  const c2W = gridW * 0.5 - c1W;
-  const c3W = 66;
-  const c4W = gridW - c1W - c2W - c3W;
-
-  const bioRows = [
-    ['Student Name', fitText(payload.studentName, 24), 'Matric No.', fitText(payload.matricNumber || 'N/A', 18)],
-    ['Department', fitText(payload.department || 'N/A', 24), 'Level', payload.level ? `${payload.level} Level` : 'N/A'],
-    ['Programme', payload.programmeType.toUpperCase(), 'Institution', fitText(schoolType.replace(/_/g, ' ').toUpperCase(), 16)],
-  ];
-
-  bioRows.forEach((r, idx) => {
-    const ry = bioTop + idx * rowH;
-    const xCols = [gridX, gridX + c1W, gridX + c1W + c2W, gridX + c1W + c2W + c3W];
-    const wCols = [c1W, c2W, c3W, c4W];
-    r.forEach((cell, cIdx) => {
-      addRect(ops, xCols[cIdx], ry, wCols[cIdx], rowH, {
-        fill: cIdx === 0 || cIdx === 2 ? [0.973, 0.98, 0.988] : [1, 1, 1],
-        stroke: [0.580, 0.640, 0.720],
-        lineWidth: 0.5,
-      });
-      addText(ops, cell, xCols[cIdx] + 5, ry + rowH / 2 + 3, {
-        size: 8,
-        bold: cIdx === 0 || cIdx === 2 || (idx === 0 && cIdx === 1),
-        color: cIdx === 0 || cIdx === 2 ? [0.2, 0.255, 0.333] : [0.059, 0.09, 0.165],
-      });
-    });
-  });
-
-  y = bioTop + passH + 16;
-
-  // Semester / Subject Blocks
+  let blocksHtml = ''
   if (!payload.blocks || payload.blocks.length === 0) {
-    addRect(ops, MARGIN, y, CONTENT_W, 28, {
-      fill: [0.973, 0.98, 0.988],
-      stroke: [0.580, 0.640, 0.720],
-      lineWidth: 0.6,
-    });
-    addText(
-      ops,
-      'No published course or subject result records available for this student yet.',
-      MARGIN + CONTENT_W / 2,
-      y + 17,
-      { size: 8.5, color: [0.392, 0.455, 0.545], align: 'center' }
-    );
-    y += 40;
+    blocksHtml = `
+      <div style="border:1.5px dashed #cbd5e1;border-radius:14px;padding:32px 20px;text-align:center;background:linear-gradient(135deg,#f8fafc,#f5f3ff);margin-top:18px;">
+        <div style="width:48px;height:48px;border-radius:12px;background:white;border:1px solid #e2e8f0;display:flex;align-items:center;justify-content:center;margin:0 auto 12px auto;box-shadow:0 4px 12px rgba(0,0,0,0.05);font-size:22px;">📄</div>
+        <p style="font-size:13px;font-weight:700;color:#334155;margin:0 0 4px 0;">No published results yet</p>
+        <p style="font-size:11px;color:#64748b;margin:0;">Course results will appear here once published by the Examinations Office</p>
+      </div>
+    `
   } else {
     for (const block of payload.blocks) {
-      const tableRowH = 17;
-      const headerH = 18;
-      const blockHeaderH = 18;
-      const minNeeded = blockHeaderH + headerH + Math.min(block.rows.length, 2) * tableRowH + 24;
+      const gpaLabel = block.isIjmb ? `IJMB Points: ${block.ijmbPoints} | Subjects: ${block.rows.length}` : `${block.gpa != null ? `GPA: ${block.gpa.toFixed(2)}` : 'GPA: N/A'} | ${spec.unitHeader}: ${block.units}`
+      const colsHeader = block.isIjmb
+        ? `<tr>
+            <th style="width:42px;">S/N</th>
+            <th style="width:82px;">Code</th>
+            <th style="text-align:left;">Subject</th>
+            <th style="width:62px;">Score</th>
+            <th style="width:62px;">Grade</th>
+            <th style="width:52px;">Pts</th>
+            <th style="width:96px;text-align:left;">Remark</th>
+          </tr>`
+        : `<tr>
+            <th style="width:42px;">S/N</th>
+            <th style="width:82px;">Code</th>
+            <th style="text-align:left;">Course Title</th>
+            <th style="width:48px;">${spec.unitHeader}</th>
+            <th style="width:58px;">Score</th>
+            <th style="width:58px;">Grade</th>
+            <th style="width:48px;">GP</th>
+            <th style="width:52px;">QP</th>
+          </tr>`
 
-      if (y + minNeeded > PAGE_H - 72) {
-        pages.push([]);
-        ops = pages[pages.length - 1];
-        drawWatermark(ops, wmText);
-        y = 36;
-      }
+      const rowsHtml = block.rows
+        .map((r, idx) => {
+          const bg = idx % 2 === 0 ? 'white' : '#f8fafc'
+          const cells = block.isIjmb
+            ? `
+              <td style="text-align:center;">${idx + 1}</td>
+              <td style="font-weight:700;color:${spec.accentDark};">${escapeHtml(fitText(r.code, 14))}</td>
+              <td style="text-align:left;">${escapeHtml(fitText(r.title, 42))}</td>
+              <td style="text-align:center;font-weight:600;">${escapeHtml(String(r.score ?? '-'))}</td>
+              <td style="text-align:center;"><span style="display:inline-block;padding:2px 8px;border-radius:999px;background:${spec.bannerBg};border:1px solid ${spec.bannerBorder};color:${spec.bannerText};font-weight:800;font-size:10px;">${escapeHtml(r.grade || '-')}</span></td>
+              <td style="text-align:center;font-weight:700;">${r.ijmbPoints ?? 0}</td>
+              <td style="text-align:left;color:#475569;">${escapeHtml(fitText(r.remark || '-', 18))}</td>
+            `
+            : `
+              <td style="text-align:center;color:#64748b;">${idx + 1}</td>
+              <td style="font-weight:700;color:${spec.accentDark};">${escapeHtml(fitText(r.code, 14))}</td>
+              <td style="text-align:left;font-weight:500;">${escapeHtml(fitText(r.title, 44))}</td>
+              <td style="text-align:center;">${r.units ?? 0}</td>
+              <td style="text-align:center;font-weight:600;">${escapeHtml(String(r.score ?? '-'))}</td>
+              <td style="text-align:center;"><span style="display:inline-block;padding:2px 8px;border-radius:999px;background:${spec.bannerBg};border:1px solid ${spec.bannerBorder};color:${spec.bannerText};font-weight:800;font-size:10px;">${escapeHtml(r.grade || '-')}</span></td>
+              <td style="text-align:center;">${Number(r.gp || 0).toFixed(2)}</td>
+              <td style="text-align:center;font-weight:700;">${Number(r.qp || 0).toFixed(2)}</td>
+            `
+          return `<tr style="background:${bg};">${cells}</tr>`
+        })
+        .join('')
 
-      addRect(ops, MARGIN, y, CONTENT_W, blockHeaderH, {
-        fill: spec.bannerFillRgb,
-        stroke: spec.bannerStrokeRgb,
-        lineWidth: 0.5,
-      });
-      addText(ops, fitText(safeStr(block.name, spec.termLabel), 42), MARGIN + 6, y + 12, {
-        size: 8.5,
-        bold: true,
-        color: spec.bannerTextRgb,
-      });
-      const rightSummary = block.isIjmb
-        ? `IJMB Points: ${block.ijmbPoints} | Subjects: ${block.rows.length}`
-        : `${block.gpa != null ? `GPA: ${block.gpa.toFixed(2)}` : 'GPA: N/A'} | ${spec.unitHeader}: ${block.units}`;
-      addText(ops, rightSummary, MARGIN + CONTENT_W - 6, y + 12, {
-        size: 8,
-        bold: true,
-        color: spec.bannerTextRgb,
-        align: 'right',
-      });
-      y += blockHeaderH;
-
-      const cols = block.isIjmb
-        ? [
-            { label: 'S/N', w: 32, align: 'center' as const },
-            { label: 'Code', w: 68, align: 'left' as const },
-            { label: 'Subject', w: CONTENT_W - 32 - 68 - 46 - 46 - 54 - 75, align: 'left' as const },
-            { label: 'Score', w: 46, align: 'center' as const },
-            { label: 'Grade', w: 46, align: 'center' as const },
-            { label: 'Pts', w: 54, align: 'center' as const },
-            { label: 'Remark', w: 75, align: 'left' as const },
-          ]
-        : [
-            { label: 'S/N', w: 32, align: 'center' as const },
-            { label: 'Code', w: 68, align: 'left' as const },
-            { label: 'Course Title', w: CONTENT_W - 32 - 68 - 42 - 46 - 46 - 44 - 46, align: 'left' as const },
-            { label: spec.unitHeader, w: 42, align: 'center' as const },
-            { label: 'Score', w: 46, align: 'center' as const },
-            { label: 'Grade', w: 46, align: 'center' as const },
-            { label: 'GP', w: 44, align: 'center' as const },
-            { label: 'QP', w: 46, align: 'center' as const },
-          ];
-
-      let cx = MARGIN;
-      for (const col of cols) {
-        addRect(ops, cx, y, col.w, headerH, {
-          fill: spec.accentRgb,
-          stroke: spec.accentRgb,
-          lineWidth: 0.5,
-        });
-        addText(ops, col.label, col.align === 'center' ? cx + col.w / 2 : cx + 5, y + 12, {
-          size: 7.5,
-          bold: true,
-          color: [1, 1, 1],
-          align: col.align,
-        });
-        cx += col.w;
-      }
-      y += headerH;
-
-      block.rows.forEach((r, idx) => {
-        if (y + tableRowH > PAGE_H - 72) {
-          pages.push([]);
-          ops = pages[pages.length - 1];
-          drawWatermark(ops, wmText);
-          y = 36;
-        }
-
-        const cells = block.isIjmb
-          ? [
-              String(idx + 1),
-              fitText(r.code, 12),
-              fitText(r.title, 34),
-              String(r.score ?? '-'),
-              safeStr(r.grade, '-'),
-              String(r.ijmbPoints ?? 0),
-              fitText(r.remark || '-', 14),
-            ]
-          : [
-              String(idx + 1),
-              fitText(r.code, 12),
-              fitText(r.title, 36),
-              String(r.units ?? 0),
-              String(r.score ?? '-'),
-              safeStr(r.grade, '-'),
-              Number(r.gp || 0).toFixed(2),
-              Number(r.qp || 0).toFixed(2),
-            ];
-
-        const bg: [number, number, number] = idx % 2 === 1 ? [0.98, 0.98, 1.0] : [1, 1, 1];
-        let rx = MARGIN;
-        cells.forEach((val, cIdx) => {
-          const col = cols[cIdx];
-          addRect(ops, rx, y, col.w, tableRowH, {
-            fill: bg,
-            stroke: [0.580, 0.640, 0.720],
-            lineWidth: 0.4,
-          });
-          addText(ops, val, col.align === 'center' ? rx + col.w / 2 : rx + 5, y + 11.5, {
-            size: 8,
-            bold: cIdx === 1 || cIdx === 5,
-            color: [0.059, 0.09, 0.165],
-            align: col.align,
-          });
-          rx += col.w;
-        });
-        y += tableRowH;
-      });
-
-      y += 14;
+      blocksHtml += `
+        <div style="margin-top:20px;page-break-inside:avoid;border:1px solid #cbd5e1;border-radius:12px;overflow:hidden;box-shadow:0 2px 8px rgba(0,0,0,0.04);">
+          <div style="display:flex;justify-content:space-between;align-items:center;padding:11px 14px;background:linear-gradient(90deg,${spec.bannerBg},white);border-bottom:1px solid ${spec.bannerBorder};">
+            <span style="font-size:11px;font-weight:900;color:${spec.bannerText};letter-spacing:0.3px;">${escapeHtml(fitText(block.name, 55))}</span>
+            <span style="font-size:10px;font-weight:700;color:${spec.accent};background:white;border:1px solid ${spec.bannerBorder};padding:3px 10px;border-radius:999px;">${escapeHtml(gpaLabel)}</span>
+          </div>
+          <table style="width:100%;border-collapse:collapse;font-size:11px;">
+            <thead style="background:${spec.accent};color:white;">
+              ${colsHeader}
+            </thead>
+            <tbody>
+              ${rowsHtml}
+            </tbody>
+          </table>
+        </div>
+      `
     }
   }
 
-  // Summary Boxes
-  if (y + 52 > PAGE_H - 48) {
-    pages.push([]);
-    ops = pages[pages.length - 1];
-    drawWatermark(ops, wmText);
-    y = 36;
-  }
-
-  const cgpa = payload.totalUnits > 0 ? payload.totalQP / payload.totalUnits : 0;
-  const standing = payload.totalUnits > 0 ? getClassOfDegree(schoolType, cgpa, 'degree') : 'N/A';
-
   const summaryCards = isIjmb
     ? [
-        { label: 'TOTAL IJMB POINTS', value: String(payload.totalIjmbPoints) },
-        { label: 'SESSION BLOCKS', value: String(payload.blocks.length) },
-        { label: spec.standingLabel, value: 'IJMB Programme' },
+        { label: 'TOTAL IJMB POINTS', value: String(payload.totalIjmbPoints), color: spec.accent },
+        { label: 'SESSION BLOCKS', value: String(payload.blocks.length), color: '#334155' },
+        { label: spec.standingLabel, value: 'IJMB Programme', color: spec.accentDark, small: true },
       ]
     : [
-        { label: `TOTAL ${spec.unitHeader.toUpperCase()}`, value: String(payload.totalUnits) },
-        { label: 'TOTAL QUALITY PTS', value: Number(payload.totalQP || 0).toFixed(2) },
-        { label: 'CUMULATIVE CGPA', value: cgpa.toFixed(2) },
-        { label: spec.standingLabel, value: standing },
-      ];
+        { label: `TOTAL ${spec.unitHeader}`, value: String(payload.totalUnits), color: spec.accent },
+        { label: 'TOTAL QUALITY PTS', value: Number(payload.totalQP || 0).toFixed(2), color: '#0f172a' },
+        { label: 'CUMULATIVE CGPA', value: cgpa.toFixed(2), color: spec.accent, big: true },
+        { label: spec.standingLabel, value: standing, color: spec.accentDark, small: false },
+      ]
 
-  const gap = 8;
-  const boxW = (CONTENT_W - gap * (summaryCards.length - 1)) / summaryCards.length;
-  const boxH = 38;
+  const summaryHtml = `
+    <div style="display:grid;grid-template-columns:repeat(${summaryCards.length}, 1fr);gap:12px;margin-top:22px;page-break-inside:avoid;">
+      ${summaryCards
+        .map(
+          (card) => `
+        <div style="border:1.5px solid #cbd5e1;border-radius:14px;padding:14px 16px;background:linear-gradient(135deg,white,#f8fafc);box-shadow:0 4px 12px rgba(0,0,0,0.04);position:relative;overflow:hidden;">
+          <div style="position:absolute;top:0;left:0;right:0;height:3px;background:${spec.gradient};"></div>
+          <div style="font-size:9px;font-weight:800;letter-spacing:0.7px;color:#64748b;margin-bottom:8px;">${escapeHtml(card.label)}</div>
+          <div style="font-size:${(card as any).big ? '24px' : (card as any).small ? '13px' : '20px'};font-weight:900;color:${card.color};line-height:1.15;letter-spacing:-0.2px;">${escapeHtml(fitText(card.value, 28))}</div>
+        </div>
+      `
+        )
+        .join('')}
+    </div>
+  `
 
-  summaryCards.forEach((card, idx) => {
-    const bx = MARGIN + idx * (boxW + gap);
-    addRect(ops, bx, y, boxW, boxH, {
-      fill: [0.973, 0.98, 0.988],
-      stroke: [0.580, 0.640, 0.720],
-      lineWidth: 0.6,
-    });
-    addText(ops, card.label, bx + 7, y + 12, {
-      size: 7,
-      bold: true,
-      color: [0.392, 0.455, 0.545],
-    });
-    addText(ops, fitText(card.value, 22), bx + 7, y + 28, {
-      size: card.label === spec.standingLabel ? 9 : 12,
-      bold: true,
-      color: [0.059, 0.09, 0.165],
-    });
-  });
+  const html = `<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>${escapeHtml(buildSlipFilename(payload))}</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;800;900&display=swap');
+    * { font-family: 'Inter', Helvetica, Arial, sans-serif; box-sizing: border-box; }
+  body { margin:0; padding:0; background:#f1f5f9; -webkit-print-color-adjust:exact; print-color-adjust:exact; }
+  @media print {
+    body { background:white; }
+    .no-print { display:none !important; }
+    .page { box-shadow:none !important; margin:0 !important; }
+  }
+  .page { position:relative; width:210mm; min-height:297mm; margin:0 auto; background:white; padding:18mm 14mm 16mm 14mm; box-shadow:0 20px 60px rgba(0,0,0,0.12); overflow:hidden; }
+  table th { padding:10px 8px; font-size:10px; font-weight:800; letter-spacing:0.3px; text-transform:uppercase; }
+  table td { padding:9px 8px; font-size:11px; border-bottom:1px solid #eef2f7; }
+  .toolbar { position:fixed;top:0;left:0;right:0;z-index:9999;background:rgba(15,23,42,0.94);backdrop-filter:blur(14px);padding:10px 16px;display:flex;justify-content:space-between;align-items:center; }
+  .toolbar button { border:none;border-radius:10px;padding:9px 16px;font-size:13px;font-weight:700;cursor:pointer;transition:all 0.2s; }
+  .toolbar button:hover { transform:translateY(-1px); }
+</style>
+</head>
+<body>
+  <div class="toolbar no-print">
+    <button onclick="window.history.back()" style="background:#334155;color:white;">← Back</button>
+    <div style="display:flex;gap:10px;align-items:center;">
+      <span style="color:#94a3b8;font-size:12px;">${escapeHtml(schoolName)} • ${escapeHtml(payload.matricNumber || payload.studentName)}</span>
+      <button onclick="window.print()" style="background:white;color:#0f172a;box-shadow:0 4px 12px rgba(0,0,0,0.15);">🖨 Print / Save as PDF</button>
+    </div>
+  </div>
+  ${watermarkHtml}
+  <div class="page" style="margin-top:54px;">
+    <div style="height:5px;width:100%;background:${spec.gradient};border-radius:999px;margin-bottom:16px;"></div>
+    
+    <div style="display:flex;gap:18px;align-items:flex-start;">
+      ${logoHtml}
+      <div style="flex:1;text-align:center;padding-top:2px;">
+        <h1 style="margin:0;font-size:17px;font-weight:900;letter-spacing:0.3px;color:${spec.accent};text-transform:uppercase;line-height:1.25;">${escapeHtml(schoolName)}</h1>
+        ${payload.institutionMotto ? `<div style="margin-top:5px;font-size:11px;font-style:italic;color:#475569;font-weight:500;">"${escapeHtml(payload.institutionMotto)}"</div>` : ''}
+        ${payload.institutionAddress ? `<div style="margin-top:4px;font-size:10px;color:#64748b;line-height:1.4;">${escapeHtml(payload.institutionAddress)}</div>` : ''}
+      </div>
+      <div style="width:78px;"></div>
+    </div>
 
-  // Footer & Signatory on final page
-  const footTop = Math.max(y + boxH + 26, PAGE_H - 66);
-  addLine(ops, MARGIN, footTop - 8, PAGE_W - MARGIN, footTop - 8, [0.886, 0.91, 0.941], 0.6);
-  addText(ops, `Generated: ${new Date().toLocaleString()}`, MARGIN, footTop + 4, {
-    size: 7.5,
-    color: [0.392, 0.455, 0.545],
-  });
-  addText(
-    ops,
-    'Provisional academic statement - subject to official registry verification.',
-    MARGIN,
-    footTop + 15,
-    { size: 7.5, color: [0.392, 0.455, 0.545] }
-  );
+    <div style="margin-top:16px;padding:11px 16px;background:linear-gradient(90deg,${spec.bannerBg},white);border:1px solid ${spec.bannerBorder};border-radius:12px;text-align:center;box-shadow:0 2px 8px rgba(0,0,0,0.03);">
+      <div style="font-size:11px;font-weight:900;letter-spacing:1px;color:${spec.bannerText};">${escapeHtml(spec.docTitle)}</div>
+    </div>
 
-  const sigX1 = PAGE_W - MARGIN - 175;
-  const sigX2 = PAGE_W - MARGIN;
-  addLine(ops, sigX1, footTop + 4, sigX2, footTop + 4, [0.278, 0.333, 0.412], 0.6);
-  addText(ops, spec.signatory, (sigX1 + sigX2) / 2, footTop + 15, {
-    size: 7.5,
-    bold: true,
-    color: [0.278, 0.333, 0.412],
-    align: 'center',
-  });
+    <div style="display:flex;gap:16px;margin-top:18px;align-items:flex-start;">
+      <div style="flex-shrink:0;">${passportHtml}</div>
+      <div style="flex:1;">${bioGridHtml}</div>
+    </div>
 
-  const pdfBytes = assemblePdf(pages);
-  const blob = new Blob([pdfBytes], { type: 'application/pdf' });
-  const url = URL.createObjectURL(blob);
-  const link = document.createElement('a');
-  link.href = url;
-  link.download = buildSlipFilename(payload);
-  document.body.appendChild(link);
-  link.click();
-  link.remove();
-  setTimeout(() => URL.revokeObjectURL(url), 1500);
+    ${blocksHtml}
+    ${summaryHtml}
+
+    <div style="margin-top:30px;border-top:1px solid #e2e8f0;padding-top:18px;display:flex;justify-content:space-between;align-items:flex-end;page-break-inside:avoid;">
+      <div>
+        <div style="font-size:9px;color:#94a3b8;font-weight:500;">Generated: ${new Date().toLocaleString()}</div>
+        <div style="margin-top:6px;font-size:9px;color:#94a3b8;line-height:1.4;max-width:380px;">Provisional academic statement - subject to official registry verification. This document is computer generated and does not require physical signature when verified online.</div>
+      </div>
+      <div style="text-align:center;min-width:200px;">
+        <div style="width:200px;height:1px;background:linear-gradient(90deg,#334155,#94a3b8);margin:0 auto 10px auto;"></div>
+        <div style="font-size:10px;font-weight:800;color:#334155;letter-spacing:0.2px;">${escapeHtml(spec.signatory)}</div>
+        <div style="margin-top:3px;font-size:8px;color:#94a3b8;font-weight:600;letter-spacing:0.3px;">Signature & Official Stamp</div>
+      </div>
+    </div>
+
+    <div style="margin-top:20px;text-align:center;font-size:8px;color:#cbd5e1;letter-spacing:0.6px;font-weight:600;">${escapeHtml(schoolName.toUpperCase())} • ACADEMIC REGISTRY • ${new Date().getFullYear()} • OFFICIAL TRANSCRIPT SLIP</div>
+  </div>
+</body>
+</html>`
+
+  const blob = new Blob([html], { type: 'text/html' })
+  const url = URL.createObjectURL(blob)
+  const win = window.open(url, '_blank')
+  if (!win) {
+    const iframe = document.createElement('iframe')
+    iframe.style.position = 'fixed'
+    iframe.style.right = '0'
+    iframe.style.bottom = '0'
+    iframe.style.width = '0'
+    iframe.style.height = '0'
+    iframe.style.border = '0'
+    iframe.src = url
+    document.body.appendChild(iframe)
+    iframe.onload = () => {
+      setTimeout(() => {
+        try { iframe.contentWindow?.print() } catch {}
+      }, 500)
+    }
+    setTimeout(() => URL.revokeObjectURL(url), 60000)
+    return
+  }
+  setTimeout(() => URL.revokeObjectURL(url), 60000)
 }

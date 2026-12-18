@@ -78,19 +78,29 @@ export default function AdminLayout() {
   const [settings, setSettings] = useState<any>(null)
   const [scrolled, setScrolled] = useState(false)
   const [showUserMenu, setShowUserMenu] = useState(false)
+  const [activeSessionName, setActiveSessionName] = useState('')
+  const [activeTermName, setActiveTermName] = useState('')
   const [chatOpen, setChatOpen] = useState(false)
+  const [schoolId, setSchoolId] = useState('')
+  const [sessionsList, setSessionsList] = useState<any[]>([])
+  const [termsList, setTermsList] = useState<any[]>([])
+  const [activeSessionId, setActiveSessionId] = useState('')
+  const [activeTermId, setActiveTermId] = useState('')
+  const [switchingPeriod, setSwitchingPeriod] = useState(false)
 
   const schoolName = pickString(user, 'name') || 'School Admin'
   const logoUrl = pickString(user, 'logo_url')
   const schoolPrimary = settings?.primary_color || '#1e7a3c'
-  const currentSession = settings?.current_session || ''
-  const currentTerm = settings?.current_term || ''
+  const currentSession = activeSessionName || settings?.current_session || ''
+  const currentTerm = activeTermName || settings?.current_term || ''
 
   useEffect(() => {
     const loadSettings = async () => {
       try {
         const { data } = await dbProxy.from('school_settings').select('*').maybeSingle()
         if (data) setSettings(data)
+        const sid = user?.school_id || user?.schoolId || user?.id || data?.school_id
+        if (sid) { setSchoolId(sid); const [allSess, allTerms] = await Promise.all([dbProxy.from('academic_sessions').select('id, name, is_current').eq('school_id', sid), dbProxy.from('terms').select('id, name, session_id, is_current').eq('school_id', sid)]); const sRows = Array.isArray(allSess?.data) ? allSess.data : []; const tRows = Array.isArray(allTerms?.data) ? allTerms.data : []; const yearOf = (n: any) => parseInt(String(n || '').slice(0, 4)) || 0; const termRank = (n: any) => { const t = String(n || '').toLowerCase(); return t.includes('1') || t.includes('first') ? 1 : t.includes('2') || t.includes('second') ? 2 : t.includes('3') || t.includes('third') ? 3 : 9; }; sRows.sort((a: any, b: any) => yearOf(a.name) - yearOf(b.name) || String(a.name || '').localeCompare(String(b.name || ''))); tRows.sort((a: any, b: any) => termRank(a.name) - termRank(b.name) || String(a.name || '').localeCompare(String(b.name || ''))); setSessionsList(sRows); setTermsList(tRows); const curSess = sRows.find((r: any) => r.is_current) || sRows.find((r: any) => r.name === (data?.current_session || '')) || sRows[0]; if (curSess) { setActiveSessionId(curSess.id); if (curSess.name) setActiveSessionName(curSess.name); } const scopedTerms = curSess ? tRows.filter((t: any) => t.session_id === curSess.id) : tRows; const curTerm = scopedTerms.find((t: any) => t.is_current) || tRows.find((t: any) => t.is_current) || scopedTerms[0]; if (curTerm) { setActiveTermId(curTerm.id); if (curTerm.name) setActiveTermName(curTerm.name); } }
       } catch (e) { console.warn('Settings load failed', e) }
     }
     loadSettings()
@@ -218,10 +228,14 @@ export default function AdminLayout() {
               <span className="font-semibold text-slate-900">{currentNavItem?.label || 'Dashboard'}</span>
             </div>
             <div className="flex items-center gap-3">
-              {currentSession && (
-                <div className="hidden sm:flex items-center gap-2 px-3 py-1.5 rounded-lg bg-slate-100 text-xs">
-                  <span className="font-semibold text-slate-700">{currentSession}</span>
-                  {currentTerm && (<><span className="text-slate-300">•</span><span className="text-slate-500">{currentTerm}</span></>)}
+              {(sessionsList.length > 0 || currentSession) && (
+                <div className="hidden sm:flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-slate-100 text-xs">
+                  {sessionsList.length > 0 ? (
+                    <select disabled={switchingPeriod} value={activeSessionId} onChange={async (e) => { const nextId = e.target.value; const nextSess = sessionsList.find((x: any) => x.id === nextId); if (!nextId || !schoolId) return; setSwitchingPeriod(true); try { await dbProxy.from('academic_sessions').update({ is_current: false }).eq('school_id', schoolId); await dbProxy.from('academic_sessions').update({ is_current: true }).eq('id', nextId); const sTerms = termsList.filter((t: any) => t.session_id === nextId); const pickTerm = sTerms.find((t: any) => t.is_current) || sTerms[0]; await dbProxy.from('terms').update({ is_current: false }).eq('school_id', schoolId); if (pickTerm?.id) await dbProxy.from('terms').update({ is_current: true }).eq('id', pickTerm.id); if (data?.id) await dbProxy.from('school_settings').update({ current_session: nextSess?.name || '', ...(pickTerm?.name ? { current_term: pickTerm.name } : {}) }).eq('id', data.id); window.location.reload(); } finally { setSwitchingPeriod(false); } }} className="bg-transparent font-semibold text-slate-700 focus:outline-none cursor-pointer">
+                      {sessionsList.map((x: any) => (<option key={x.id} value={x.id}>{x.name}</option>))}
+                    </select>
+                  ) : (<span className="font-semibold text-slate-700">{currentSession}</span>)}
+                  {termsList.filter((t: any) => !activeSessionId || t.session_id === activeSessionId).length > 0 ? (<><span className="text-slate-300">•</span><select disabled={switchingPeriod} value={activeTermId} onChange={async (e) => { const nextTermId = e.target.value; const nextTerm = termsList.find((x: any) => x.id === nextTermId); if (!nextTermId || !schoolId) return; setSwitchingPeriod(true); try { const scopeIds = termsList.filter((t: any) => t.session_id === (nextTerm?.session_id || activeSessionId)).map((t: any) => t.id); if (scopeIds.length > 0) await dbProxy.from('terms').update({ is_current: false }).in('id', scopeIds); else await dbProxy.from('terms').update({ is_current: false }).eq('school_id', schoolId); await dbProxy.from('terms').update({ is_current: true }).eq('id', nextTermId); if (data?.id && nextTerm?.name) await dbProxy.from('school_settings').update({ current_term: nextTerm.name }).eq('id', data.id); window.location.reload(); } finally { setSwitchingPeriod(false); } }} className="bg-transparent text-slate-600 focus:outline-none cursor-pointer">{termsList.filter((t: any) => !activeSessionId || t.session_id === activeSessionId).map((t: any) => (<option key={t.id} value={t.id}>{t.name}</option>))}</select></>) : (currentTerm && (<><span className="text-slate-300">•</span><span className="text-slate-500">{currentTerm}</span></>))}
                 </div>
               )}
 

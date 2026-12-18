@@ -9,7 +9,7 @@ const ghostBtn = 'inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl border
 
 export default function TertiaryPublishResultsPage() {
   const { user } = useAuth() as { user: any }
-  const schoolId: string = user?.school_id || user?.schoolId || ''
+  const schoolId: string = user?.school_id || user?.schoolId || (user?.role === 'school_admin' ? user?.id : '') || ''
 
   const [loading, setLoading] = useState(true)
   const [loadingResults, setLoadingResults] = useState(false)

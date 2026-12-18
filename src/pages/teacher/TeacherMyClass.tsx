@@ -26,8 +26,8 @@ export default function TeacherMyClass() {
         const [fmRes, setRes, sessRes, termRes] = await Promise.all([
           dbProxy.from('classes').select('*').eq('school_id', schoolId).eq('class_teacher_id', teacherId).maybeSingle(),
           dbProxy.from('school_settings').select('*').eq('school_id', schoolId).maybeSingle(),
-          dbProxy.from('academic_sessions').select('id, name').eq('school_id', schoolId).eq('is_current', true).maybeSingle(),
-          dbProxy.from('terms').select('id, name').eq('school_id', schoolId).eq('is_current', true).maybeSingle(),
+          dbProxy.from('academic_sessions').select('id, name').eq('school_id', schoolId).eq('is_current', true).limit(1),
+          dbProxy.from('terms').select('id, name').eq('school_id', schoolId).eq('is_current', true).limit(1),
         ])
         if (fmRes.data) {
           setClassInfo(fmRes.data)
@@ -37,8 +37,8 @@ export default function TeacherMyClass() {
           setSubjectCount((subs || []).length)
         }
         if (setRes.data) setSettings(setRes.data)
-        if (sessRes.data) setSessionId(sessRes.data.id)
-        if (termRes.data) setTermId(termRes.data.id)
+        const _s=Array.isArray(sessRes?.data)?sessRes.data[0]:sessRes?.data;if(_s?.id)setSessionId(_s.id)
+        const _t=Array.isArray(termRes?.data)?termRes.data[0]:termRes?.data;if(_t?.id)setTermId(_t.id)
       } catch (e: any) {
         console.error(e)
       } finally {

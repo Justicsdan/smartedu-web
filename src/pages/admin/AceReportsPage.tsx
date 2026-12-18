@@ -14,7 +14,6 @@ interface AceReport {
   term_id: string
   day_in_term: number
   days_absent: number
-  teacher_comment: string
   supervisor_comment: string
   principal_comment: string
   reading_progress: string
@@ -29,6 +28,8 @@ interface AceReport {
   paces_total: number
   is_published: boolean
   published_at: string | null
+  habits_traits?: Record<string, string>
+  alphabet_progress?: Record<string, string>
 }
 
 interface StudentLite {
@@ -43,6 +44,55 @@ function studentName(s: StudentLite): string {
   return [s.first_name, s.middle_name, s.last_name].filter(Boolean).join(' ').trim()
 }
 
+const HABIT_GROUPS: { title: string; items: [string, string][] }[] = [
+  { title: 'Work Habits', items: [
+    ['attentive_to_directions', 'Attentive to directions'],
+    ['works_well_independently', 'Works well independently'],
+    ['does_not_disturb_others', 'Does not disturb others'],
+    ['does_work_neatly', 'Does work neatly'],
+    ['responsible_for_materials', 'Responsible for materials'],
+    ['completes_work_required', 'Completes work required'],
+  ]},
+  { title: 'Social Traits', items: [
+    ['considerate_of_others', 'Considerate of others'],
+    ['is_cooperative', 'Is cooperative'],
+    ['exhibits_self_control', 'Exhibits self control'],
+    ['respectful_of_authority', 'Respectful of authority'],
+    ['responds_well_to_corrections', 'Responds well to corrections'],
+    ['promotes_school_spirit', 'Promotes school spirit'],
+  ]},
+  { title: 'Personal Traits', items: [
+    ['ability_to_establish_own_goals', 'Ability to establish own goals'],
+    ['successfully_reaches_goals', 'Successfully reaches goals'],
+    ['displays_flexibility', 'Displays flexibility'],
+    ['shows_creativity', 'Shows creativity'],
+    ['general_overall_progress', 'General overall progress'],
+  ]},
+]
+
+const ALPHABET_LESSONS: [string, string][] = [
+  ['ape_antelope_armadillo', 'Ape, Antelope, Armadillo'],
+  ['mule_sunfish_fox', 'Mule, Sunfish, Fox'],
+  ['robin_emu_elephant', 'Robin, Emu, Elephant'],
+  ['buffalo_nightingale_gerbil', 'Buffalo, Nightingale, Gerbil'],
+  ['panther_tiger_peacock', 'Panther, Tiger, Peacock'],
+  ['ibex_inchworm_duck', 'Ibex, Inchworm, Duck'],
+  ['hippopotamus_okapi_ostrich', 'Hippopotamus, Okapi, Ostrich'],
+  ['lizard_kangaroo_cockatoo', 'Lizard, Kangaroo, Cockatoo'],
+  ['giraffe_jaguar_walrus', 'Giraffe, Jaguar, Walrus'],
+  ['unicorn_umbrella_bird_vole', 'Unicorn, Umbrella Bird, Vole'],
+  ['quail_ox_butterfly', 'Quail, Ox, Butterfly'],
+  ['yak_zebra', 'Yak, Zebra'],
+]
+const ALPHABET_SKILLS: [string, string][] = [
+  ['letter_recognition', 'Letter Recognition'],
+  ['sounding_of_letter', 'Sounding of Letter'],
+  ['letter_formation', 'Letter Formation'],
+  ['blending_of_sounds', 'Blending of Sounds'],
+  ['physical_development', 'Physical Development'],
+  ['bible_memorization', 'Bible Memorization'],
+]
+
 export default function AceReportsPage() {
   const { user } = useAuth()
   const schoolId = user?.id || ''
@@ -56,7 +106,12 @@ export default function AceReportsPage() {
   const [students, setStudents] = useState<StudentLite[]>([])
   const [reports, setReports] = useState<Record<string, AceReport | null>>({})
   const [paceCounts, setPaceCounts] = useState<Record<string, number>>({})
+  const [paceAvgs, setPaceAvgs] = useState<Record<string, number | null>>({})
+  const [paceTotals, setPaceTotals] = useState<Record<string, number>>({})
+  const [paceHacs, setPaceHacs] = useState<Record<string, number | null>>({})
   const [editingStudent, setEditingStudent] = useState<StudentLite | null>(null)
+  const [sessions, setSessions] = useState<any[]>([])
+  const [terms, setTerms] = useState<any[]>([])
   const [sessionId, setSessionId] = useState('')
   const [termId, setTermId] = useState('')
 
@@ -67,12 +122,18 @@ export default function AceReportsPage() {
       try {
         const [cRes, ssRes, tRes] = await Promise.all([
           dbProxy.from('classes').select('id, name, section').eq('school_id', schoolId).order('name'),
-          dbProxy.from('academic_sessions').select('id').eq('school_id', schoolId).eq('is_current', true).maybeSingle(),
-          dbProxy.from('terms').select('id').eq('school_id', schoolId).eq('is_current', true).maybeSingle(),
+          dbProxy.from('academic_sessions').select('id, name, is_current').eq('school_id', schoolId).order('name', { ascending: false }),
+          dbProxy.from('terms').select('id, name, is_current').eq('school_id', schoolId).order('name'),
         ])
         setClasses(cRes.data || [])
-        setSessionId(ssRes.data?.id || '')
-        setTermId(tRes.data?.id || '')
+        const sArr = Array.isArray(ssRes.data) ? ssRes.data : []
+        const tArr = Array.isArray(tRes.data) ? tRes.data : []
+        setSessions(sArr)
+        setTerms(tArr)
+        const sRow = sArr.find((x: any) => x.is_current) || sArr[0]
+        const tRow = tArr.find((x: any) => x.is_current) || tArr[0]
+        setSessionId(sRow?.id || '')
+        setTermId(tRow?.id || '')
       } catch (e: any) {
         setError(e.message || 'Failed to load')
       } finally {
@@ -81,7 +142,9 @@ export default function AceReportsPage() {
     })()
   }, [schoolId])
 
-  const loadData = async (cid: string) => {
+  const loadData = async (cid: string, overrideSessionId?: string, overrideTermId?: string) => {
+    const activeSid = overrideSessionId ?? sessionId
+    const activeTid = overrideTermId ?? termId
     setLoading(true); setError('')
     try {
       const { data: studs } = await dbProxy
@@ -95,26 +158,45 @@ export default function AceReportsPage() {
 
       const repMap: Record<string, AceReport | null> = {}
       const paceMap: Record<string, number> = {}
+      const avgMap: Record<string, number | null> = {}
+      const totalMap: Record<string, number> = {}
+      const hacsMap: Record<string, number | null> = {}
       for (const s of list) {
-        const { data: rep } = await dbProxy
+        const { data: repData } = await dbProxy
           .from('ace_term_reports')
           .select('*')
           .eq('student_id', s.id)
-          .eq('session_id', sessionId)
-          .eq('term_id', termId)
-          .maybeSingle()
+          .eq('session_id', activeSid)
+          .eq('term_id', activeTid)
+          .order('created_at', { ascending: false })
+          .limit(1)
+        const rep = Array.isArray(repData) ? repData[0] : repData
         repMap[s.id] = rep as AceReport || null
 
         const { data: paces } = await dbProxy
           .from('ace_pace_scores')
-          .select('id')
+          .select('id, pt_score, subject_id')
           .eq('student_id', s.id)
-          .eq('session_id', sessionId)
-          .eq('term_id', termId)
-        paceMap[s.id] = (paces || []).length
+          .eq('session_id', activeSid)
+          .eq('term_id', activeTid)
+        const pList = paces || []
+        paceMap[s.id] = pList.length
+        const validScores = pList.map((x: any) => Number(x.pt_score)).filter((n: number) => !Number.isNaN(n))
+        avgMap[s.id] = validScores.length > 0 ? validScores.reduce((a: number, b: number) => a + b, 0) / validScores.length : null
+        totalMap[s.id] = validScores.reduce((a: number, b: number) => a + b, 0)
+        const bySubject: Record<string, number[]> = {}
+        pList.forEach((x: any) => {
+          const n = Number(x.pt_score)
+          if (!Number.isNaN(n)) { (bySubject[x.subject_id] = bySubject[x.subject_id] || []).push(n) }
+        })
+        const subjectAvgs = Object.values(bySubject).map(vals => vals.reduce((a, b) => a + b, 0) / vals.length)
+        hacsMap[s.id] = subjectAvgs.length ? subjectAvgs.reduce((a, b) => a + b, 0) / subjectAvgs.length : null
       }
       setReports(repMap)
       setPaceCounts(paceMap)
+      setPaceAvgs(avgMap)
+      setPaceTotals(totalMap)
+      setPaceHacs(hacsMap)
     } catch (e: any) {
       setError(e.message || 'Failed to load')
     } finally {
@@ -160,6 +242,18 @@ export default function AceReportsPage() {
           <option value="">Select class</option>
           {classes.map(c => <option key={c.id} value={c.id}>{c.name}{c.section ? ` (${c.section})` : ''}</option>)}
         </select>
+              </div>
+              <div>
+                <label className="block text-xs font-medium text-slate-600 mb-1">Session</label>
+                <select value={sessionId} onChange={e => { const nextSid = e.target.value; setSessionId(nextSid); if (classId) loadData(classId, nextSid, termId) }} className="w-full px-3 py-2 border border-slate-200 rounded-lg text-sm text-slate-900 focus:border-[#7C3AED] focus:ring-2 focus:ring-violet-100 outline-none transition">
+                  {sessions.map((s: any) => <option key={s.id} value={s.id}>{s.name}{s.is_current ? " (Current)" : ""}</option>)}
+                </select>
+              </div>
+              <div>
+                <label className="block text-xs font-medium text-slate-600 mb-1">Term</label>
+                <select value={termId} onChange={e => { const nextTid = e.target.value; setTermId(nextTid); if (classId) loadData(classId, sessionId, nextTid) }} className="w-full px-3 py-2 border border-slate-200 rounded-lg text-sm text-slate-900 focus:border-[#7C3AED] focus:ring-2 focus:ring-violet-100 outline-none transition">
+                  {terms.map((t: any) => <option key={t.id} value={t.id}>{t.name}{t.is_current ? " (Current)" : ""}</option>)}
+                </select>
       </div>
 
       {!classId ? (
@@ -187,15 +281,23 @@ export default function AceReportsPage() {
                   <div>
                     <p className="text-sm font-medium text-slate-800">{studentName(s)}</p>
                     <p className="text-xs text-slate-400">{pc} PACE{pc !== 1 ? 's' : ''} recorded</p>
+                    {rep?.is_published ? (
+                      <p className="text-xs font-medium text-emerald-600">Published{rep.published_at ? ' on ' + new Date(rep.published_at).toLocaleString() : ''}</p>
+                    ) : rep ? (
+                      <p className="text-xs font-medium text-amber-600">Draft, not published</p>
+                    ) : (
+                      <p className="text-xs text-slate-400">No report yet</p>
+                    )}
                   </div>
                 </div>
-                <div className="flex items-center gap-2">
-                  {rep?.is_published ? (
-                    <span className="px-2 py-1 bg-green-100 text-green-700 rounded text-xs font-medium">Published</span>
-                  ) : rep?.hacs_score != null ? (
+                <div className="flex items-center gap-2 flex-wrap justify-end">
+                  {rep?.hacs_score != null && (
                     <span className="px-2 py-1 bg-orange-100 text-orange-700 rounded text-xs font-medium">HACS: {Number(rep.hacs_score).toFixed(1)}</span>
+                  )}
+                  {rep?.is_published ? (
+                    <span className="px-2 py-1 bg-green-100 text-green-700 rounded text-xs font-semibold">Published</span>
                   ) : (
-                    <span className="px-2 py-1 bg-slate-100 text-slate-500 rounded text-xs font-medium">Draft</span>
+                    <span className="px-2 py-1 bg-amber-100 text-amber-700 rounded text-xs font-medium">Draft</span>
                   )}
                   <ChevronRight className="w-4 h-4 text-slate-400" />
                 </div>
@@ -210,15 +312,18 @@ export default function AceReportsPage() {
           student={editingStudent}
           existingReport={reports[editingStudent.id]}
           paceCount={paceCounts[editingStudent.id] || 0}
+          paceAvg={paceAvgs[editingStudent.id] ?? null}
+          paceTotal={paceTotals[editingStudent.id] || 0}
+          paceHacs={paceHacs[editingStudent.id] ?? null}
+          classAvgs={Object.values(paceAvgs).filter((v): v is number => v !== null)}
+          className={classes.find(c => c.id === classId)?.name || ''}
           schoolId={schoolId}
           classId={classId}
           sessionId={sessionId}
           termId={termId}
           onClose={() => setEditingStudent(null)}
           onSaved={() => {
-            setEditingStudent(null)
             if (classId) loadData(classId)
-            setSuccessMsg('ACE report saved')
           }}
         />
       )}
@@ -226,10 +331,15 @@ export default function AceReportsPage() {
   )
 }
 
-function AceReportModal({ student, existingReport, paceCount, schoolId, classId, sessionId, termId, onClose, onSaved }: {
+function AceReportModal({ student, existingReport, paceCount, paceAvg, paceTotal, paceHacs, classAvgs, className, schoolId, classId, sessionId, termId, onClose, onSaved }: {
   student: StudentLite
   existingReport: AceReport | null
   paceCount: number
+  paceAvg: number | null
+  paceTotal: number
+  paceHacs: number | null
+  classAvgs: number[]
+  className: string
   schoolId: string
   classId: string
   sessionId: string
@@ -240,11 +350,13 @@ function AceReportModal({ student, existingReport, paceCount, schoolId, classId,
   const [saving, setSaving] = useState(false)
   const [publishing, setPublishing] = useState(false)
   const [error, setError] = useState('')
+  const [successMsg, setSuccessMsg] = useState('')
+  const [isPublished, setIsPublished] = useState(!!existingReport?.is_published)
+  const [publishedAt, setPublishedAt] = useState<string | null>(existingReport?.published_at || null)
 
   const [form, setForm] = useState({
     day_in_term: existingReport?.day_in_term || 0,
     days_absent: existingReport?.days_absent || 0,
-    teacher_comment: existingReport?.teacher_comment || '',
     supervisor_comment: existingReport?.supervisor_comment || '',
     principal_comment: existingReport?.principal_comment || '',
     reading_progress: existingReport?.reading_progress || '',
@@ -253,11 +365,14 @@ function AceReportModal({ student, existingReport, paceCount, schoolId, classId,
     reading_comprehension: existingReport?.reading_comprehension || 0,
   })
 
+  const [habits, setHabits] = useState<Record<string, string>>(existingReport?.habits_traits || {})
+  const [alpha, setAlpha] = useState<Record<string, string>>(existingReport?.alphabet_progress || {})
+
   const updateField = (field: string, value: any) => {
     setForm(prev => ({ ...prev, [field]: value }))
   }
 
-  const handleSave = async () => {
+  const handleSave = async (publishOverride?: boolean): Promise<boolean> => {
     setSaving(true); setError('')
     try {
       const payload = {
@@ -268,7 +383,6 @@ function AceReportModal({ student, existingReport, paceCount, schoolId, classId,
         term_id: termId,
         day_in_term: Number(form.day_in_term) || 0,
         days_absent: Number(form.days_absent) || 0,
-        teacher_comment: form.teacher_comment,
         supervisor_comment: form.supervisor_comment,
         principal_comment: form.principal_comment,
         reading_progress: form.reading_progress,
@@ -277,19 +391,50 @@ function AceReportModal({ student, existingReport, paceCount, schoolId, classId,
         reading_comprehension: Number(form.reading_comprehension) || 0,
         paces_completed: paceCount,
         paces_total: paceCount,
-        is_published: existingReport?.is_published || false,
+        paces_avg: paceAvg !== null ? Number(paceAvg.toFixed(2)) : null,
+        total_score: paceTotal || 0,
+        hacs_score: paceHacs !== null ? Number(paceHacs.toFixed(1)) : null,
+        nce_score: (() => {
+          if (paceAvg === null || classAvgs.length < 2) return null
+          const mean = classAvgs.reduce((a, b) => a + b, 0) / classAvgs.length
+          const sd = Math.sqrt(classAvgs.reduce((a, b) => a + Math.pow(b - mean, 2), 0) / classAvgs.length)
+          if (!sd) return 50
+          const nce = 50 + 21.04 * ((paceAvg - mean) / sd)
+          return Number(Math.min(99, Math.max(1, nce)).toFixed(1))
+        })(),
+        is_published: publishOverride ?? isPublished,
+        habits_traits: habits,
+        alphabet_progress: alpha,
       }
 
       if (existingReport?.id) {
         const { error } = await dbProxy.from('ace_term_reports').update(payload).eq('id', existingReport.id)
         if (error) throw error
       } else {
-        const { error } = await dbProxy.from('ace_term_reports').insert(payload)
-        if (error) throw error
+        const { data: existingRows } = await dbProxy
+          .from('ace_term_reports')
+          .select('id')
+          .eq('student_id', student.id)
+          .eq('session_id', sessionId)
+          .eq('term_id', termId)
+          .order('created_at', { ascending: false })
+          .limit(1)
+        const existingRow = Array.isArray(existingRows) ? existingRows[0] : existingRows
+        if (existingRow?.id) {
+          const { error } = await dbProxy.from('ace_term_reports').update(payload).eq('id', existingRow.id)
+          if (error) throw error
+        } else {
+          const { error } = await dbProxy.from('ace_term_reports').insert(payload)
+          if (error) throw error
+        }
       }
+      if (publishOverride) setIsPublished(true)
+      setSuccessMsg((publishOverride ?? isPublished) ? 'Saved. Report is Published.' : 'Saved as Draft. Not published yet.')
       onSaved()
+      return true
     } catch (e: any) {
       setError(e.message || 'Save failed')
+      return false
     } finally {
       setSaving(false)
     }
@@ -298,17 +443,22 @@ function AceReportModal({ student, existingReport, paceCount, schoolId, classId,
   const handlePublish = async () => {
     setPublishing(true); setError('')
     try {
-      // Save first if not yet saved
-      if (!existingReport?.id) {
-        await handleSave()
-      }
-      const { error } = await dbProxy
+      const saved = await handleSave(true)
+      if (!saved) return
+      const nowIso = new Date().toISOString()
+      let q = dbProxy
         .from('ace_term_reports')
-        .update({ is_published: true, published_at: new Date().toISOString() })
-        .eq('student_id', student.id)
-        .eq('session_id', sessionId)
-        .eq('term_id', termId)
+        .update({ is_published: true, published_at: nowIso })
+      q = existingReport?.id
+        ? q.eq('id', existingReport.id)
+        : q.eq('student_id', student.id).eq('session_id', sessionId).eq('term_id', termId)
+      const { data, error } = await q.select('id, is_published, published_at')
       if (error) throw error
+      const row = Array.isArray(data) ? data[0] : data
+      if (!row?.is_published) throw new Error('Publish did not update any report. Save first, then Publish again.')
+      setIsPublished(true)
+      setPublishedAt(row.published_at || nowIso)
+      setSuccessMsg('Published successfully. Student can now see this report.')
       onSaved()
     } catch (e: any) {
       setError(e.message || 'Publish failed')
@@ -326,6 +476,11 @@ function AceReportModal({ student, existingReport, paceCount, schoolId, classId,
         </div>
         <div className="p-5 space-y-4">
           {error && <div className="p-2 bg-red-50 text-red-700 text-sm rounded">{error}</div>}
+          {successMsg && <div className="p-2 bg-emerald-50 border border-emerald-200 text-emerald-700 text-sm rounded font-medium">{successMsg}</div>}
+          <div className={`flex items-center justify-between p-3 rounded-lg border ${isPublished ? 'bg-emerald-50 border-emerald-200' : 'bg-amber-50 border-amber-200'}`}>
+            <span className={`text-sm font-bold ${isPublished ? 'text-emerald-700' : 'text-amber-700'}`}>{isPublished ? 'Status: Published' : 'Status: Draft, not published'}</span>
+            {isPublished && publishedAt && <span className="text-xs text-emerald-600">{new Date(publishedAt).toLocaleString()}</span>}
+          </div>
 
           <div className="p-3 bg-blue-50 border border-blue-200 rounded-lg">
             <p className="text-sm text-blue-700">PACEs recorded: <span className="font-semibold">{paceCount}</span></p>
@@ -362,9 +517,105 @@ function AceReportModal({ student, existingReport, paceCount, schoolId, classId,
             <textarea value={form.reading_progress} onChange={e => updateField('reading_progress', e.target.value)} rows={2} className="w-full px-3 py-2 border border-slate-200 rounded-lg text-sm text-slate-900 focus:border-[#7C3AED] focus:ring-2 focus:ring-violet-100 outline-none transition resize-none" />
           </div>
 
-          <div>
-            <label className="block text-xs font-medium text-slate-600 mb-1.5">Teacher Comment</label>
-            <textarea value={form.teacher_comment} onChange={e => updateField('teacher_comment', e.target.value)} rows={2} className="w-full px-3 py-2 border border-slate-200 rounded-lg text-sm text-slate-900 focus:border-[#7C3AED] focus:ring-2 focus:ring-violet-100 outline-none transition resize-none" />
+          {className === 'Grade 1' && (
+          <div className="border border-slate-200 rounded-xl p-3 space-y-3 bg-blue-50/50">
+            <div>
+              <p className="text-sm font-bold text-slate-800">Alphabet Progress</p>
+              <p className="text-xs text-slate-500">E Excellent, G Good, S Satisfactory, N Needs Improvement</p>
+            </div>
+            <div className="overflow-x-auto">
+              <table className="w-full text-xs">
+                <thead>
+                  <tr>
+                    <th className="text-left p-1.5 text-slate-600">Lesson</th>
+                    {ALPHABET_SKILLS.map(([k, label]) => <th key={k} className="p-1.5 text-slate-600 font-medium">{label}</th>)}
+                  </tr>
+                </thead>
+                <tbody>
+                  {ALPHABET_LESSONS.map(([lessonKey, lessonLabel]) => (
+                    <tr key={lessonKey} className="border-t border-slate-100 bg-white">
+                      <td className="p-1.5 font-medium text-slate-700">{lessonLabel}</td>
+                      {ALPHABET_SKILLS.map(([skillKey]) => {
+                        const field = lessonKey + '__' + skillKey
+                        return (
+                          <td key={skillKey} className="p-1 text-center">
+                            <select value={alpha[field] || ''} onChange={e => setAlpha(prev => ({ ...prev, [field]: e.target.value }))}
+                              className="w-12 px-1 py-1 border border-slate-200 rounded text-xs font-bold text-slate-800 bg-white">
+                              <option value="">-</option>
+                              <option value="E">E</option>
+                              <option value="G">G</option>
+                              <option value="S">S</option>
+                              <option value="N">N</option>
+                            </select>
+                          </td>
+                        )
+                      })}
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+            <div className="grid grid-cols-3 gap-2">
+              {['1st', '2nd', '3rd'].map((label, i) => {
+                const field = 'civics_' + (i + 1)
+                return (
+                  <div key={field}>
+                    <label className="block text-xs font-medium text-slate-600 mb-1">Civics {label}</label>
+                    <select value={alpha[field] || ''} onChange={e => setAlpha(prev => ({ ...prev, [field]: e.target.value }))}
+                      className="w-full px-2 py-2 border border-slate-200 rounded-lg text-sm bg-white text-slate-900">
+                      <option value="">Select</option>
+                      <option value="E">E Excellent</option>
+                      <option value="G">G Good</option>
+                      <option value="S">S Satisfactory</option>
+                      <option value="N">N Needs Improvement</option>
+                    </select>
+                  </div>
+                )
+              })}
+            </div>
+            <div className="grid grid-cols-2 gap-2">
+              <div>
+                <label className="block text-xs font-medium text-slate-600 mb-1">Post Test Date</label>
+                <input type="date" value={alpha.post_test_date || ''} onChange={e => setAlpha(prev => ({ ...prev, post_test_date: e.target.value }))}
+                  className="w-full px-2 py-2 border border-slate-200 rounded-lg text-sm bg-white text-slate-900" />
+              </div>
+              <div>
+                <label className="block text-xs font-medium text-slate-600 mb-1">Post Test Score %</label>
+                <input type="number" value={alpha.post_test_score || ''} onChange={e => setAlpha(prev => ({ ...prev, post_test_score: e.target.value }))}
+                  className="w-full px-2 py-2 border border-slate-200 rounded-lg text-sm bg-white text-slate-900" />
+              </div>
+            </div>
+            <div>
+              <label className="block text-xs font-medium text-slate-600 mb-1">Post Test Comments</label>
+              <textarea value={alpha.post_test_comments || ''} onChange={e => setAlpha(prev => ({ ...prev, post_test_comments: e.target.value }))} rows={2}
+                className="w-full px-3 py-2 border border-slate-200 rounded-lg text-sm bg-white text-slate-900 resize-none" />
+            </div>
+          </div>
+          )}
+
+          <div className="border border-slate-200 rounded-xl p-3 space-y-4 bg-slate-50/60">
+            <div>
+              <p className="text-sm font-bold text-slate-800">Desirable Habits and Traits</p>
+              <p className="text-xs text-slate-500">E Excellent, G Good, S Satisfactory, N Needs Improvement</p>
+            </div>
+            {HABIT_GROUPS.map(group => (
+              <div key={group.title} className="space-y-1.5">
+                <p className="text-xs font-bold uppercase tracking-wide text-violet-700">{group.title}</p>
+                {group.items.map(([key, label]) => (
+                  <div key={key} className="flex items-center justify-between gap-2 bg-white rounded-lg border border-slate-100 px-2.5 py-1.5">
+                    <span className="text-xs text-slate-700">{label}</span>
+                    <div className="flex gap-1 shrink-0">
+                      {['E', 'G', 'S', 'N'].map(v => (
+                        <button key={v} type="button" onClick={() => setHabits(prev => ({ ...prev, [key]: prev[key] === v ? '' : v }))}
+                          className={`w-7 h-7 rounded-md text-xs font-bold border transition ${habits[key] === v ? 'bg-violet-600 text-white border-violet-600' : 'bg-white text-slate-500 border-slate-200 hover:border-violet-400'}`}>
+                          {v}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                ))}
+              </div>
+            ))}
           </div>
 
           <div>
@@ -393,7 +644,7 @@ function AceReportModal({ student, existingReport, paceCount, schoolId, classId,
           </button>
           <button onClick={handlePublish} disabled={publishing} className="flex items-center gap-2 px-4 py-2 bg-green-600 text-white rounded-lg text-sm font-medium hover:bg-green-700 transition disabled:opacity-50">
             {publishing ? <Loader2 className="w-4 h-4 animate-spin" /> : <Send className="w-4 h-4" />}
-            {publishing ? 'Publishing...' : 'Publish'}
+            {publishing ? 'Publishing...' : isPublished ? 'Update Published Report' : 'Publish'}
           </button>
         </div>
       </div>

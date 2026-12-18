@@ -59,15 +59,15 @@ export default function TeacherScores() {
         const [csRes, setRes, sessRes, termRes] = await Promise.all([
           dbProxy.from('class_subjects').select('id, class_id, subject_id').eq('school_id', schoolId).eq('teacher_id', teacherId),
           dbProxy.from('school_settings').select('*').eq('school_id', schoolId).maybeSingle(),
-          dbProxy.from('academic_sessions').select('id, name').eq('school_id', schoolId).eq('is_current', true).maybeSingle(),
-          dbProxy.from('terms').select('id, name').eq('school_id', schoolId).eq('is_current', true).maybeSingle(),
+          dbProxy.from('academic_sessions').select('id, name').eq('school_id', schoolId).eq('is_current', true).limit(1),
+          dbProxy.from('terms').select('id, name').eq('school_id', schoolId).eq('is_current', true).limit(1),
         ])
         if (csRes.error) throw csRes.error
         const csList = (csRes.data || []) as ClassSubject[]
         setClassSubjects(csList)
         if (setRes.data) setSettings(setRes.data)
-        if (sessRes.data) setSessionId(sessRes.data.id)
-        if (termRes.data) setTermId(termRes.data.id)
+        const _s=Array.isArray(sessRes?.data)?sessRes.data[0]:sessRes?.data;if(_s?.id)setSessionId(_s.id)
+        const _t=Array.isArray(termRes?.data)?termRes.data[0]:termRes?.data;if(_t?.id)setTermId(_t.id)
 
         // Fetch classes + subjects for this teacher's assignments
         const classIds = Array.from(new Set(csList.map(cs => cs.class_id)))

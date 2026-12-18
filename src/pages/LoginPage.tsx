@@ -93,7 +93,18 @@ export default function LoginPage() {
           if (schoolId) {
             const { data: schoolRows } = await dbProxy.from('schools').select('school_type').eq('id', schoolId)
             const st = schoolRows && schoolRows[0] ? (schoolRows[0].school_type || '') : ''
-            if (HIGHER_ED_TYPES.includes(st)) {
+            // Fetch curriculum_mode from school_settings to decide routing
+            let cm = ''
+            try {
+              const { data: setRows } = await dbProxy.from('school_settings').select('curriculum_mode').eq('school_id', schoolId)
+              cm = setRows && setRows[0] ? String(setRows[0].curriculum_mode || '').toLowerCase() : ''
+            } catch {
+              // ignore settings error
+            }
+            // Route to tertiary portal ONLY if school_type is higher-ed AND curriculum_mode is NOT 'ace'
+            const isHigherEd = HIGHER_ED_TYPES.includes(st)
+            const isAce = cm === 'ace'
+            if (isHigherEd && !isAce) {
               target = authRole === 'school_admin'
                 ? '/dashboard/tertiary/admin'
                 : authRole === 'teacher'

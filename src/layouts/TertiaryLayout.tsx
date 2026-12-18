@@ -5,8 +5,7 @@ import { dbProxy } from '../lib/dbProxy'
 import {
   LayoutDashboard, BookOpen, Users, ClipboardList,
   FileText, FileSpreadsheet, Settings, LogOut, GraduationCap, Menu,
-  Video, Megaphone, ClipboardCheck,
-} from 'lucide-react'
+  Video, Megaphone, ClipboardCheck, CreditCard } from 'lucide-react'
 
 interface NavItem { label: string; icon: any; path: string; heading?: string }
 
@@ -29,6 +28,8 @@ const ADMIN_NAV: NavItem[] = [
   { label: 'Live Lectures', icon: Video, path: '/dashboard/tertiary/admin/live-lectures' },
   { label: 'Announcements', icon: Megaphone, path: '/dashboard/tertiary/admin/announcements' },
   { label: 'Lecture Plans', icon: ClipboardCheck, path: '/dashboard/tertiary/admin/lesson-plans' },
+  { label: 'Finance', heading: 'Finance', icon: LayoutDashboard, path: '#finance' },
+  { label: 'Fees & Payments', icon: CreditCard, path: '/dashboard/tertiary/admin/fees' },
   { label: 'System', heading: 'System', icon: LayoutDashboard, path: '#system' },
   { label: 'Settings', icon: Settings, path: '/dashboard/tertiary/admin/settings' },
 ]
@@ -36,6 +37,7 @@ const ADMIN_NAV: NavItem[] = [
 const STUDENT_NAV: NavItem[] = [
   { label: 'Dashboard', icon: LayoutDashboard, path: '/dashboard/tertiary/student' },
   { label: 'My Results', icon: FileText, path: '/dashboard/tertiary/student/results' },
+  { label: 'Tuition Fees', icon: FileText, path: '/dashboard/tertiary/student/tuition' },
   { label: 'Course Registration', icon: ClipboardList, path: '/dashboard/tertiary/student/registration' },
   { label: 'Live Lectures', icon: Video, path: '/dashboard/tertiary/student/live-lectures' },
   { label: 'CBT Exams', icon: ClipboardList, path: '/dashboard/tertiary/student/cbt' },
@@ -112,16 +114,16 @@ export default function TertiaryLayout() {
         </div>
       </div>
       <nav className="flex-1 px-3 py-4 space-y-1 overflow-y-auto">
-        {nav.map((item) => {
+        {nav.map((item, idx) => {
           if (item.heading) {
             return (
-              <div key={item.path} className="px-3 pt-4 pb-1 text-[10px] font-bold uppercase tracking-wider text-slate-400">{item.heading}</div>
+              <div key={`${item.path}-${item.label}`} className="px-3 pt-4 pb-1 text-[10px] font-bold uppercase tracking-wider text-slate-400">{item.heading}</div>
             )
           }
           const Icon = item.icon
           const active = location.pathname === item.path
           return (
-            <Link key={item.path} to={item.path}
+            <Link key={`${item.path}-${item.label}`} to={item.path}
               onClick={() => setMobileOpen(false)}
               className={`flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-semibold transition-all ${
                 active

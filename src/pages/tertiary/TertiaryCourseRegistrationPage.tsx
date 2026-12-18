@@ -1,4 +1,5 @@
 import { useState, useEffect, useCallback, useMemo } from 'react'
+import { getTertiaryFeeStatus, type TertiaryFeeStatus } from '../../utils/tertiaryFeeGate'
 import { dbProxy } from '../../lib/dbProxy'
 import { useAuth } from '../../contexts/AuthContext'
 import { AlertCircle, CheckCircle2, Loader2 } from 'lucide-react'
@@ -6,9 +7,10 @@ import { AlertCircle, CheckCircle2, Loader2 } from 'lucide-react'
 const primaryBtn = 'inline-flex items-center gap-1.5 px-5 py-3 rounded-xl bg-gradient-to-r from-violet-600 to-purple-600 text-white text-sm font-bold shadow-md shadow-violet-500/30 hover:shadow-lg transition-all disabled:opacity-50'
 
 export default function TertiaryCourseRegistrationPage() {
+  const [feeStatus, setFeeStatus] = useState<TertiaryFeeStatus>({ totalBilled: 0, totalPaid: 0, balance: 0, isCleared: true, rrrs: [] })
   const { user } = useAuth() as { user: any }
   const studentId: string = user?.id || user?.student_id || user?.studentId || ''
-  const schoolId: string = user?.school_id || user?.schoolId || ''
+  const schoolId: string = user?.school_id || user?.schoolId || (user?.role === 'school_admin' ? user?.id : '') || ''
 
   const [loading, setLoading] = useState(true)
   const [saving, setSaving] = useState(false)
@@ -20,9 +22,12 @@ export default function TertiaryCourseRegistrationPage() {
   const [courses, setCourses] = useState<any[]>([])
   const [registered, setRegistered] = useState<Set<string>>(new Set())
   const [picked, setPicked] = useState<Set<string>>(new Set())
+  const [search, setSearch] = useState('')
 
   const load = useCallback(async () => {
     if (!studentId || !schoolId) {
+      const fs = await getTertiaryFeeStatus(studentId, schoolId)
+      setFeeStatus(fs)
       setLoading(false)
       setError('Your session is missing student or school details. Please log out and log in again.')
       return
@@ -64,12 +69,21 @@ export default function TertiaryCourseRegistrationPage() {
     if (!semester || !profile) return [] as any[]
     return courses.filter((c: any) =>
       registered.has(c.id) || (
-        (!c.semester_type || c.semester_type === semester.semester_type) &&
+        (!c.semester_type || String(c.semester_type).toLowerCase() === String(semester.semester_type || '').toLowerCase()) &&
         (!c.level || c.level === profile.current_level) &&
         (!c.programme_id || c.programme_id === profile.programme_id)
       )
     )
   }, [courses, semester, profile, registered])
+
+  const filteredOffered = useMemo(() => {
+    if (!search.trim()) return offered
+    const q = search.toLowerCase()
+    return offered.filter((c: any) =>
+      String(c.course_code || '').toLowerCase().includes(q) ||
+      String(c.course_title || '').toLowerCase().includes(q)
+    )
+  }, [offered, search])
 
   const units = offered.filter((c: any) => picked.has(c.id)).reduce((n: number, c: any) => n + (Number(c.credit_units) || 0), 0)
   const minUnits: number | null = programme && programme.min_credit_units != null ? Number(programme.min_credit_units) : null
@@ -81,6 +95,10 @@ export default function TertiaryCourseRegistrationPage() {
   const underMin = minUnits !== null && units < minUnits
 
   const toggle = (id: string) => {
+    if (!feeStatus.isCleared) {
+      setError('Please clear your outstanding tuition/fee balance before registering or modifying courses.')
+      return
+    }
     if (!canEdit) return
     const n = new Set(picked)
     if (n.has(id)) n.delete(id); else n.add(id)
@@ -89,6 +107,10 @@ export default function TertiaryCourseRegistrationPage() {
   }
 
   const save = async () => {
+    if (!feeStatus.isCleared) {
+      setError('Please clear your outstanding tuition/fee balance before registering or modifying courses.')
+      return
+    }
     if (!semester) return
     setSaving(true); setError(''); setSuccess('')
     try {
@@ -114,9 +136,32 @@ export default function TertiaryCourseRegistrationPage() {
     )
   }
 
+  const handleOpenPayTuition = () => {
+if (typeof window === 'undefined') return
+const path = window.location.pathname || ''
+const baseIdx = path.indexOf('/tertiary')
+const prefix = baseIdx >= 0 ? path.slice(0, baseIdx + '/tertiary'.length) : '/tertiary'
+const target = `${prefix}/student/fees`
+try {
+  window.history.pushState({}, '', target)
+  window.dispatchEvent(new PopStateEvent('popstate'))
+} catch {
+  window.location.assign(target)
+}
+}
+
   return (
     <div className="px-4 sm:px-6 py-6 max-w-4xl mx-auto space-y-5">
       <div>
+      {feeStatus.balance > 0 && (
+        <div className="mb-4 p-4 rounded-2xl bg-amber-50 border border-amber-200 text-amber-900 text-sm flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <p className="font-bold">Tuition / Fee Balance Outstanding: ₦{feeStatus.balance.toLocaleString()}</p>
+            <p className="text-xs text-amber-800 mt-0.5">Billed: ₦{feeStatus.totalBilled.toLocaleString()} · Paid: ₦{feeStatus.totalPaid.toLocaleString()}{feeStatus.rrrs.length > 0 ? ` · RRR/Ref: ${feeStatus.rrrs[0]}` : ''}. Complete payment or verify your Remita RRR to unlock course registration.</p>
+          </div>
+          <button type="button" onClick={handleOpenPayTuition} className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-amber-900 text-white text-xs font-bold hover:bg-amber-800 transition-colors shrink-0">Pay Tuition</button>
+        </div>
+      )}
         <h1 className="text-2xl font-bold bg-gradient-to-r from-violet-700 to-purple-600 bg-clip-text text-transparent">Course Registration</h1>
         <p className="text-sm text-slate-500 mt-1">
           {semester ? semester.name : 'No semester set up yet'}
@@ -147,9 +192,24 @@ export default function TertiaryCourseRegistrationPage() {
       )}
 
       {semester && profile && (
+        <>
+        <div className="mb-3 flex items-center gap-2">
+          <input
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+            placeholder="Search courses by code or title..."
+            className="w-full sm:w-80 px-3.5 py-2 rounded-xl border border-slate-200 text-sm bg-white"
+          />
+          {search && (
+            <button type="button" onClick={() => setSearch('')} className="px-3 py-2 rounded-xl border border-slate-200 text-xs font-semibold text-slate-600 hover:bg-slate-50">
+              Clear
+            </button>
+          )}
+        </div>
+
         <div className="bg-white rounded-2xl border border-slate-200 shadow-lg shadow-slate-200/40 overflow-hidden">
-          {offered.length === 0 ? (
-            <div className="py-14 text-center text-slate-400 text-sm">No courses are offered to you this semester yet.</div>
+          {filteredOffered.length === 0 ? (
+            <div className="py-14 text-center text-slate-400 text-sm">{search.trim() ? `No courses match "${search.trim()}".` : 'No courses are offered to you this semester yet.'}</div>
           ) : (
             <div className="overflow-x-auto">
               <table className="w-full text-sm">
@@ -163,10 +223,10 @@ export default function TertiaryCourseRegistrationPage() {
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100">
-                  {offered.map((c: any) => (
+                  {filteredOffered.map((c: any) => (
                     <tr key={c.id} className="hover:bg-violet-50/40">
                       <td className="py-3 px-4">
-                        <input type="checkbox" checked={picked.has(c.id)} disabled={!canEdit} onChange={() => toggle(c.id)} />
+                        <input type="checkbox" checked={picked.has(c.id)} disabled={!canEdit || !feeStatus.isCleared} onChange={() => toggle(c.id)} />
                       </td>
                       <td className="py-3 px-4"><span className="font-mono text-xs font-bold text-violet-700">{c.course_code}</span></td>
                       <td className="py-3 px-4 text-slate-800">{c.course_title}</td>
@@ -191,11 +251,12 @@ export default function TertiaryCourseRegistrationPage() {
               {overMax && <span className="ml-2 text-red-600 font-semibold">Over the maximum</span>}
               {underMin && <span className="ml-2 text-amber-600 font-semibold">Below the minimum</span>}
             </div>
-            <button onClick={save} disabled={!canEdit || saving || !changed || overMax || underMin} className={primaryBtn}>
+            <button onClick={save} disabled={!canEdit || saving || !changed || overMax || underMin || !feeStatus.isCleared} className={primaryBtn}>
               {saving ? <Loader2 size={16} className="animate-spin" /> : null}Save registration
             </button>
           </div>
         </div>
+        </>
       )}
     </div>
   )

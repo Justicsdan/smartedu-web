@@ -98,6 +98,7 @@ function copyToClipboard(text: string, label: string, onDone: (msg: string) => v
 export default function CredentialsPage() {
   const { user } = useAuth()
   const schoolId = user?.id || ''
+  const [schoolProfile, setSchoolProfile] = useState<any>(null)
 
   const isTertiary = typeof window !== 'undefined' && window.location.pathname.startsWith('/dashboard/tertiary')
   const [tab, setTab] = useState<Tab>('teachers')
@@ -120,10 +121,11 @@ export default function CredentialsPage() {
     ;(async () => {
       setLoading(true)
       try {
-        const [tRes, sRes, cRes] = await Promise.all([
+        const [tRes, sRes, cRes, schRes] = await Promise.all([
           dbProxy.rpc('get_teacher_credentials', { p_school_id: schoolId }),
           dbProxy.rpc('get_student_credentials', { p_school_id: schoolId }),
           dbProxy.from('classes').select('id, name, section').eq('school_id', schoolId).order('name'),
+        dbProxy.from('schools').select('id, name, logo_url, address, motto').eq('id', schoolId).maybeSingle(),
         ])
         if (tRes.error) throw tRes.error
         if (sRes.error) throw sRes.error
@@ -134,6 +136,7 @@ export default function CredentialsPage() {
         setTeachers(tData as Teacher[])
         setStudents(sData as Student[])
         setClasses(cRes.data || [])
+      if (schRes?.data) setSchoolProfile(schRes.data)
       } catch (e: any) {
         setError(e.message || 'Failed to load')
       } finally {
@@ -270,20 +273,20 @@ export default function CredentialsPage() {
       const secret = isTeacher ? (it.password || '(not set)') : (it.pin || '(not set)')
       const cls = !isTeacher && it.class_id ? classMap[it.class_id]?.name || '' : ''
       return `
-        <div style="page-break-after: always; padding: 24px; border: 1px solid #e5e7eb; border-radius: 8px; margin-bottom: 16px; font-family: Arial, sans-serif;">
-          <div style="text-align: center; border-bottom: 2px solid #0D9488; padding-bottom: 12px; margin-bottom: 16px;">
-            <h2 style="color: #0D9488; margin: 0;">SmartEdu Credentials</h2>
+        <div style="page-break-inside: avoid; break-inside: avoid; padding: 12px 14px; border: 1px dashed #9ca3af; border-radius: 8px; font-family: Arial, sans-serif;">
+          <div style="text-align: center; border-bottom: 2px solid #0D9488; padding-bottom: 6px; margin-bottom: 8px;">
+            <h2 style="color: #0D9488; margin: 0; font-size: 15px;">${schoolProfile?.name || user?.name || user?.school_name || 'School'} — ${isTeacher ? 'Teacher' : 'Student'} Credentials</h2>
             <p style="color: #6b7280; margin: 4px 0 0; font-size: 12px;">Keep this safe — do not share</p>
           </div>
-          <table style="width: 100%; font-size: 14px;">
-            <tr><td style="padding: 6px 0; color: #6b7280; width: 120px;">Name:</td><td style="font-weight: 600;">${name}</td></tr>
-            ${cls ? `<tr><td style="padding: 6px 0; color: #6b7280;">Class:</td><td>${cls}</td></tr>` : ''}
-            ${!isTeacher && it.admission_no ? `<tr><td style="padding: 6px 0; color: #6b7280;">Admission No:</td><td>${it.admission_no}</td></tr>` : ''}
-            ${isTeacher && it.staff_id ? `<tr><td style="padding: 6px 0; color: #6b7280;">Staff ID:</td><td>${it.staff_id}</td></tr>` : ''}
-            <tr><td style="padding: 6px 0; color: #6b7280;">Username:</td><td style="font-family: monospace; font-weight: 600; color: #0D9488;">${username}</td></tr>
-            <tr><td style="padding: 6px 0; color: #6b7280;">${secretLabel}:</td><td style="font-family: monospace; font-weight: 700; color: #dc2626; font-size: 16px;">${secret}</td></tr>
+          <table style="width: 100%; font-size: 12.5px; border-collapse: collapse;">
+            <tr><td style="padding: 3px 0; color: #6b7280; width: 120px;">Name:</td><td style="font-weight: 600;">${name}</td></tr>
+            ${cls ? `<tr><td style="padding: 3px 0; color: #6b7280;">Class:</td><td>${cls}</td></tr>` : ''}
+            ${!isTeacher ? `<tr><td style="padding: 3px 0; color: #6b7280;">Admission No:</td><td style="font-family: monospace; font-weight: 700; color: #0D9488;">${it.admission_no || '(not set)'}</td></tr>` : ''}
+            ${isTeacher && it.staff_id ? `<tr><td style="padding: 3px 0; color: #6b7280;">Staff ID:</td><td>${it.staff_id}</td></tr>` : ''}
+            ${isTeacher ? `<tr><td style="padding: 3px 0; color: #6b7280;">Username:</td><td style="font-family: monospace; font-weight: 600; color: #0D9488;">${username}</td></tr>` : ''}
+            <tr><td style="padding: 3px 0; color: #6b7280;">${secretLabel}:</td><td style="font-family: monospace; font-weight: 700; color: #dc2626; font-size: 16px;">${secret}</td></tr>
           </table>
-          <p style="margin-top: 16px; font-size: 11px; color: #9ca3af; text-align: center;">Slip ${i + 1} of ${items.length}</p>
+          <p style="margin: 6px 0 0; font-size: 10px; color: #9ca3af; text-align: center;">Use Admission No and PIN to login. Slip ${i + 1} of ${items.length}</p>
         </div>
       `
     }).join('')
@@ -291,9 +294,9 @@ export default function CredentialsPage() {
       <html>
         <head>
           <title>${isTeacher ? 'Teacher' : 'Student'} Credentials</title>
-          <style>@media print { body { margin: 0; } }</style>
+          <style>@page { margin: 10mm; } @media print { body { margin: 0; } } body { margin: 0; } .slips { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }</style>
         </head>
-        <body>${slips}</body>
+        <body><div class="slips">${slips}</div></body>
       </html>
     `)
     win.document.close()

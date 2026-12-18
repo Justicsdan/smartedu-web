@@ -34,7 +34,7 @@ export default function UniStudentDashboard() {
   }, [authUser])
   const { user } = useAuth() as { user: any }
   const studentId = user?.id || user?.student_id || user?.studentId || ''
-  const schoolId = user?.school_id || user?.schoolId || ''
+  const schoolId = user?.school_id || user?.schoolId || (user?.role === 'school_admin' ? user?.id : '') || ''
   const displayName = [user?.first_name, user?.last_name].filter(Boolean).join(' ').trim() || 'Student'
 
   const [loading, setLoading] = useState(true)

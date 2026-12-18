@@ -173,16 +173,20 @@ export default function StudentsPage() {
 
   const handleAutoPromote = async () => {
     if (!schoolId) return
-    const { data: sess } = await dbProxy.from('academic_sessions').select('id').eq('school_id', schoolId).eq('is_current', true).maybeSingle()
-    if (!sess) { alert('No active session found.'); return }
-    const { data: term } = await dbProxy.from('terms').select('id').eq('school_id', schoolId).eq('session_id', sess.id).eq('is_current', true).maybeSingle()
-    if (!term) { alert('No active term found.'); return }
-    const { data: settings } = await dbProxy.from('school_settings').select('promote_threshold').eq('school_id', schoolId).maybeSingle()
+    const { data: sessArr } = await dbProxy.from('academic_sessions').select('id').eq('school_id', schoolId).eq('is_current', true).limit(1)
+    const sess = Array.isArray(sessArr) ? sessArr[0] : sessArr
+    if (!sess?.id) { alert('No active session found.'); return }
+    const { data: termArr } = await dbProxy.from('terms').select('id').eq('school_id', schoolId).eq('session_id', sess.id).eq('is_current', true).limit(1)
+    const term = Array.isArray(termArr) ? termArr[0] : termArr
+    if (!term?.id) { alert('No active term found.'); return }
+    const { data: settingsArr } = await dbProxy.from('school_settings').select('promote_threshold').eq('school_id', schoolId).limit(1)
+    const settings = Array.isArray(settingsArr) ? settingsArr[0] : settingsArr
     const threshold = settings?.promote_threshold ?? 50
     const classMap = new Map(classes.map((c) => [c.id, c.next_class_id]))
-    const { data: summaries, error: sumErr } = await dbProxy.from('student_term_summaries').select('student_id, average_score').eq('school_id', schoolId).eq('session_id', sess.id).eq('term_id', term.id)
+    let { data: summaries, error: sumErr } = await dbProxy.from('student_term_summaries').select('student_id, average_score, created_at').eq('school_id', schoolId).eq('session_id', sess.id).eq('term_id', term.id)
     if (sumErr) throw sumErr
-    const summaryMap = new Map((summaries || []).map((s: any) => [s.student_id, s.average_score]))
+    if (!summaries || summaries.length === 0) { const fb = await dbProxy.from('student_term_summaries').select('student_id, average_score, created_at').eq('school_id', schoolId).order('created_at', { ascending: false }); if (fb.error) throw fb.error; summaries = fb.data || []; }
+    const summaryMap = new Map<string, number>(); for (const row of (summaries || []) as any[]) { if (row?.student_id && !summaryMap.has(row.student_id) && row.average_score !== null && row.average_score !== undefined) summaryMap.set(row.student_id, Number(row.average_score)); }
     const updates: { id: string; class_id?: string | null; graduation_status?: string }[] = []
     for (const student of studentsWithClass) {
       if (!student.class_id) continue
@@ -197,8 +201,8 @@ export default function StudentsPage() {
     if (updates.length === 0) { alert('No students are eligible for promotion.'); setAutoPromoting(false); return }
     const promoteBatch = updates.filter((u) => u.class_id)
     const graduateBatch = updates.filter((u) => u.graduation_status === 'graduated')
-    for (const u of promoteBatch) { await dbProxy.from('students').update({ class_id: u.class_id }).eq('id', u.id) }
-    for (const u of graduateBatch) { await dbProxy.from('students').update({ class_id: null, graduation_status: 'graduated' }).eq('id', u.id) }
+    for (const u of promoteBatch) { const { error: pErr } = await dbProxy.from('students').update({ class_id: u.class_id, graduation_status: null }).eq('id', u.id); if (pErr) throw pErr }
+    for (const u of graduateBatch) { const { error: gErr } = await dbProxy.from('students').update({ class_id: null, graduation_status: 'graduated' }).eq('id', u.id); if (gErr) throw gErr }
     alert('Auto-promotion complete! ' + updates.length + ' students processed.')
     setAutoPromoting(false); await loadStudents()
   }
@@ -221,13 +225,13 @@ export default function StudentsPage() {
     const isFemale = (s.gender || '').toLowerCase() === 'female'
     const url = (s.passport_url || '').trim()
     return (
-      <div className={'flex-shrink-0 w-11 h-11 rounded-full p-0.5 ' + (isFemale ? 'bg-pink-50' : 'bg-blue-50')}>
+      <div className={'flex-shrink-0 w-12 h-14 rounded-xl overflow-hidden ring-1 ' + (isFemale ? 'bg-pink-50 ring-pink-100' : 'bg-blue-50 ring-blue-100')}>
         {url ? (
-          <img src={url + '?width=80&height=80'} alt="" className="w-full h-full rounded-full object-cover bg-gray-100"
+          <img src={url} alt="" loading="lazy" className="w-full h-full object-cover object-top bg-gray-100"
             onError={(e) => { (e.target as HTMLImageElement).style.display = 'none' }} />
         ) : (
-          <div className="w-full h-full rounded-full bg-white flex items-center justify-center">
-            <User size={18} className={isFemale ? 'text-pink-600' : 'text-blue-700'} />
+          <div className="w-full h-full bg-white flex items-center justify-center">
+            <User size={20} className={isFemale ? 'text-pink-600' : 'text-blue-700'} />
           </div>
         )}
       </div>
@@ -451,7 +455,7 @@ function PromoteModal({ classes, students, onClose, onComplete }: {
     if (!fromId || !toId || fromCount === 0) return
     setPromoting(true)
     try {
-      const { error: err } = await dbProxy.from('students').update({ class_id: toId }).eq('class_id', fromId)
+      const { error: err } = await dbProxy.from('students').update({ class_id: toId, graduation_status: null }).eq('class_id', fromId)
       if (err) throw err
       onComplete()
     } catch (e: any) {

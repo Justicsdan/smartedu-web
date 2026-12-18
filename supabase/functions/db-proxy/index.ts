@@ -45,7 +45,7 @@ const ADMIN_ONLY_STRIP = ['admin_password'];
 // ─── Tables with school_id column ───
 
 const SCHOOL_SCOPED_TABLES = [
-  'uni_semesters', 'uni_courses', 'uni_enrollments', 'uni_course_lecturers', 'uni_results', 'uni_profiles', 'higher_institution_settings', 'uni_programmes', 'uni_faculties', 'uni_departments',
+  'uni_semesters', 'uni_courses', 'uni_enrollments', 'uni_course_lecturers', 'uni_results', 'uni_profiles', 'higher_institution_settings', 'uni_programmes', 'uni_faculties', 'uni_departments', 'uni_fee_invoices', 'uni_fee_payments', 'uni_payment_methods',
   'live_classes',
   'live_classes',
   'students', 'teachers', 'classes', 'subjects', 'class_subjects',
@@ -58,6 +58,7 @@ const SCHOOL_SCOPED_TABLES = [
 // ─── Tables where student can only see their own rows ───
 
 const STUDENT_OWNED_TABLES = [
+  'fee_payments', 'uni_fee_invoices', 'uni_fee_payments',
   'uni_enrollments', 'uni_results', 'uni_profiles',
   'scores', 'student_term_summaries', 'term_comments',
   'student_behavioural_ratings', 'attendance', 'cbt_attempts', 'ace_pace_scores', 'ace_term_reports', 'fee_assignments',
@@ -103,6 +104,9 @@ const WHITELIST: Record<string, Record<string, string[]>> = {
     uni_programmes: ['select', 'insert', 'update', 'delete'],
     uni_faculties: ['select', 'insert', 'update', 'delete'],
     uni_departments: ['select', 'insert', 'update', 'delete'],
+    uni_fee_invoices: ['select', 'delete'],
+    uni_payment_methods: ['select', 'insert', 'update', 'delete'],
+    uni_fee_payments: ['select'],
       live_classes: ['select','insert','update','delete'],
     schools: ['select', 'update'],
     students: ['select', 'insert', 'update'],
@@ -166,6 +170,9 @@ const WHITELIST: Record<string, Record<string, string[]>> = {
     uni_course_lecturers: ['select'],
   },
   student: {
+    uni_fee_invoices: ['select'],
+    uni_payment_methods: ['select'],
+    uni_fee_payments: ['select'],
     uni_semesters: ['select'],
     uni_courses: ['select'],
     uni_programmes: ['select'],
@@ -207,10 +214,10 @@ const WHITELIST: Record<string, Record<string, string[]>> = {
 // ─── RPC whitelist ───
 
 const RPC_WHITELIST: Record<string, string[]> = {
-  school_admin: ['compute_term_summaries', 'get_student_credentials', 'get_teacher_credentials'],
+  school_admin: ['compute_term_summaries', 'get_student_credentials', 'get_teacher_credentials', 'create_fee_invoices', 'review_fee_payment', 'record_fee_payment'],
   super_admin: ['compute_term_summaries'],
   teacher: [],
-  student: ['get_cbt_questions', 'score_cbt_attempt', 'register_courses'],
+  student: ['get_cbt_questions', 'score_cbt_attempt', 'register_courses', 'submit_fee_payment'],
 };
 
 // ─── JWT helpers ───
@@ -397,6 +404,23 @@ Deno.serve(async (req: Request) => {
       const isCredRpc = CREDENTIAL_RPCS.includes(rpcName);
       const rpcArgs: Record<string, unknown> = { ...(body.rpcParams ?? {}) };
       if (rpcName === 'register_courses') {
+        if (role !== 'student' || !payload.school_id) {
+          return new Response(JSON.stringify({ error: 'Not allowed' }), {
+            status: 403, headers: { ...CORS_HEADERS, 'Content-Type': 'application/json' },
+          });
+        }
+        rpcArgs.p_student_id = payload.sub;
+        rpcArgs.p_school_id = payload.school_id;
+      }
+      if (rpcName === 'create_fee_invoices' || rpcName === 'review_fee_payment' || rpcName === 'record_fee_payment') {
+        if (role !== 'school_admin' || !payload.school_id) {
+          return new Response(JSON.stringify({ error: 'Not allowed' }), {
+            status: 403, headers: { ...CORS_HEADERS, 'Content-Type': 'application/json' },
+          });
+        }
+        rpcArgs.p_school_id = payload.school_id;
+      }
+      if (rpcName === 'submit_fee_payment') {
         if (role !== 'student' || !payload.school_id) {
           return new Response(JSON.stringify({ error: 'Not allowed' }), {
             status: 403, headers: { ...CORS_HEADERS, 'Content-Type': 'application/json' },

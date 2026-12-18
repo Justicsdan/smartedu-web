@@ -1,3 +1,5 @@
+import TertiaryFeesMonitorPage from './pages/tertiary/TertiaryFeesMonitorPage'
+import TertiaryTuitionPage from './pages/tertiary/TertiaryTuitionPage'
 import TertiaryCourseRegistrationPage from './pages/tertiary/TertiaryCourseRegistrationPage'
 import TertiaryDepartmentsPage from './pages/tertiary/TertiaryDepartmentsPage'
 import { lazy, Suspense } from 'react'
@@ -178,7 +180,7 @@ function App() {
                 <Route path="admin/live-lectures" element={<TertiaryLiveLecturesPage />} />
                 <Route path="admin/announcements" element={<TertiaryAnnouncementsPage />} />
                 <Route path="admin/exams" element={<TertiaryExamsPage />} />
-                <Route path="admin/fees" element={<TertiaryFeesPage />} />
+                <Route path="admin/fees" element={<TertiaryFeesMonitorPage />} />
                 <Route path="admin/lesson-plans" element={<TertiaryLessonPlansPage />} />
                 <Route path="admin/settings" element={<TertiarySettingsPage />} />
 
@@ -190,6 +192,7 @@ function App() {
 
                 <Route path="student" element={<TertiaryStudentDashboard />} />
                 <Route path="student/results" element={<TertiaryStudentResultsPage />} />
+                <Route path="student/tuition" element={<TertiaryTuitionPage />} />
                 <Route path="student/registration" element={<TertiaryCourseRegistrationPage />} />
                 <Route path="student/profile" element={<StudentProfilePage />} />
                 <Route path="student/live-lectures" element={<TertiaryLiveLecturesPage />} />

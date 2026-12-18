@@ -449,10 +449,10 @@ export default function StudentDashboard() {
   }, [scores])
 
   const currentTermId = useMemo(() => {
-    return sessionTerms.find((t) => t.is_current)?.id || Object.keys(scoresByTerm)[0] || ''
+    return sessionTerms.find((t) => t.is_current)?.id || ''
   }, [sessionTerms, scoresByTerm])
 
-  const currentTermScores = useMemo(() => scoresByTerm[currentTermId] || [], [scoresByTerm, currentTermId])
+  const currentTermScores = useMemo(() => { if (!currentTermId) return []; const list = scoresByTerm[currentTermId] || []; const activeTerm = sessionTerms.find((t) => t.id === currentTermId); return activeTerm?.session_id ? list.filter((sc: any) => !sc.session_id || sc.session_id === activeTerm.session_id) : list; }, [scoresByTerm, currentTermId, sessionTerms])
 
   const subjectChartData = useMemo(() => {
     return currentTermScores.map((sc) => {
@@ -517,6 +517,7 @@ export default function StudentDashboard() {
   }, [currentTermScores, latestSummary])
 
   const displayName = fullName(student) || fullName(user) || 'Student'
+  const passportUrl = student?.passport_url || user?.passport_url || ''
   const subjectMax = settings?.subject_max_score || 100
   const passMark = settings?.pass_mark || 40
   const schoolPrimary = settings?.primary_color || user?.primary_color || '#1e7a3c'
@@ -570,7 +571,7 @@ export default function StudentDashboard() {
         <div className="absolute -right-16 -top-16 w-64 h-64 bg-white/10 rounded-full pointer-events-none" />
         <div className="absolute -right-4 top-12 w-32 h-32 bg-white/5 rounded-full pointer-events-none" />
         <div className="absolute -left-8 -bottom-8 w-40 h-40 bg-white/5 rounded-full pointer-events-none" />
-        <div className="relative px-5 sm:px-7 py-6 sm:py-7">
+        <div className={'relative px-5 sm:px-7 py-6 sm:py-7 ' + (passportUrl ? 'pr-32 sm:pr-44 min-h-40' : '')}>
           <div className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-white/15 backdrop-blur-sm text-[10px] uppercase tracking-widest text-white font-bold">
             <span className="w-1.5 h-1.5 rounded-full bg-white animate-pulse"></span>
             Welcome back
@@ -588,6 +589,11 @@ export default function StudentDashboard() {
               {currentTermName}
             </span>
           </div>
+          {passportUrl && (
+            <div className="absolute right-5 sm:right-7 top-6 w-24 h-28 sm:w-28 sm:h-32 rounded-2xl bg-white p-1 shadow-2xl ring-1 ring-white/50 overflow-hidden">
+              <img src={passportUrl} alt="" className="w-full h-full rounded-xl object-cover object-top" />
+            </div>
+          )}
         </div>
       </div>
 
