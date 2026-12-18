@@ -64,12 +64,13 @@ export default function StudentCbtPage() {
     if (!user) return
     setLoading(true); setError('')
     try {
-      const { data: examData, error: examErr } = await dbProxy
-        .from('cbt_exams')
-        .select('*')
-        .eq('class_id', classId)
-        .eq('is_active', true)
-        .order('created_at', { ascending: false })
+      let examQuery = dbProxy.from('cbt_exams').select('*').eq('is_active', true)
+      if (classId) {
+        examQuery = examQuery.eq('class_id', classId)
+      } else if (schoolId) {
+        examQuery = examQuery.eq('school_id', schoolId)
+      }
+      const { data: examData, error: examErr } = await examQuery.order('created_at', { ascending: false })
       if (examErr) throw examErr
       const examList = (examData || []).map((e: any) => ({ ...e, subjects: null, classes: null }))
       const { data: attemptData, error: attemptErr } = await dbProxy
@@ -90,7 +91,7 @@ export default function StudentCbtPage() {
       console.error('CBT load error:', e)
       setError(e?.message || 'Failed to load CBT exams')
     } finally { setLoading(false) }
-  }, [user, classId, studentId])
+  }, [user, classId, schoolId, studentId])
 
   useEffect(() => { loadData() }, [loadData])
 

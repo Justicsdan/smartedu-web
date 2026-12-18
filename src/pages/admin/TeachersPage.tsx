@@ -8,6 +8,7 @@ import {
 } from 'lucide-react'
 import TeacherEditModal from '../../components/admin/TeacherEditModal'
 import TeacherAssignModal from '../../components/admin/TeacherAssignModal'
+import { useLocation } from 'react-router-dom'
 
 interface Teacher {
   id: string; first_name: string; last_name: string; staff_id: string
@@ -32,6 +33,15 @@ function teacherName(t: Teacher): string {
 
 export default function TeachersPage() {
   const { user } = useAuth()
+  const location = useLocation()
+  const isTertiary = location.pathname.startsWith('/dashboard/tertiary')
+  const staffPlural = isTertiary ? 'Lecturers' : 'Teachers'
+  const staffSingular = isTertiary ? 'Lecturer' : 'Teacher'
+  const staffLower = isTertiary ? 'lecturer' : 'teacher'
+  const leadLabel = isTertiary ? 'Course Lead' : 'Form Teacher'
+  const leadPlural = isTertiary ? 'Course Leads' : 'Form Masters'
+  const courseRolePlural = isTertiary ? 'Course Lecturers' : 'Subject Teachers'
+  const courseRoleSingular = isTertiary ? 'Course Lecturer' : 'Subject Teacher'
   const schoolId = user?.id || ''
   const [teachers, setTeachers] = useState<Teacher[]>([])
   const [classes, setClasses] = useState<SchoolClass[]>([])
@@ -130,7 +140,7 @@ export default function TeachersPage() {
       await dbProxy.from('classes').update({ class_teacher_id: null }).eq('class_teacher_id', deleteConfirm.id)
       const { error } = await dbProxy.from('teachers').delete().eq('id', deleteConfirm.id)
       if (error) throw error
-      setSuccessMsg('Teacher deleted'); setDeleteConfirm(null); await loadData()
+      setSuccessMsg(isTertiary ? 'Lecturer deleted' : 'Teacher deleted'); setDeleteConfirm(null); await loadData()
     } catch (e: any) { setError(e.message || 'Delete failed') }
   }
 
@@ -143,15 +153,15 @@ export default function TeachersPage() {
         const isFormTeacher = !!formTeacherClass(t.id)
         const assigned = assignmentCount(t.id)
         const roles: string[] = []
-        if (isFormTeacher) roles.push('Form Teacher')
-        if (assigned > 0) roles.push(assigned + ' Subject Teacher' + (assigned !== 1 ? 's' : ''))
+        if (isFormTeacher) roles.push(leadLabel)
+        if (assigned > 0) roles.push(assigned + ' ' + courseRoleSingular + (assigned !== 1 ? 's' : ''))
         return [t.staff_id || '', teacherName(t), (t.gender || '').trim(), (t.email || '').trim(), (t.phone || '').trim(), (t.department || '').trim(), (t.qualification || '').trim(), roles.length === 0 ? 'None' : roles.join(' / ')]
       })
       const csv = [headers, ...rows].map(r => r.map(c => '"' + String(c || '').replace(/"/g, '""') + '"').join(',')).join('\n')
       const blob = new Blob([csv], { type: 'text/csv' })
       const url = URL.createObjectURL(blob)
       const a = document.createElement('a')
-      a.href = url; a.download = 'teachers' + (searchQuery ? '_filtered' : '') + '.csv'; a.click()
+      a.href = url; a.download = staffLower + 's' + (searchQuery ? '_filtered' : '') + '.csv'; a.click()
       URL.revokeObjectURL(url); setSuccessMsg('Export successful')
     } catch (e: any) { setError(e.message || 'Export failed') } finally { setIsExporting(false) }
   }
@@ -161,7 +171,7 @@ export default function TeachersPage() {
       <div className="flex items-center justify-center min-h-[60vh] bg-gradient-to-br from-slate-50 via-white to-emerald-50/30">
         <div className="flex flex-col items-center gap-4">
           <div className="w-14 h-14 border-4 border-emerald-500 border-t-transparent rounded-full animate-spin shadow-lg shadow-emerald-500/20" />
-          <span className="text-sm font-semibold text-slate-700">Loading teachers...</span>
+          <span className="text-sm font-semibold text-slate-700">Loading {staffLower}s...</span>
         </div>
       </div>
     )
@@ -182,7 +192,7 @@ export default function TeachersPage() {
                 Teachers
               </span>
             </div>
-            <h1 className="text-2xl sm:text-3xl font-bold tracking-tight bg-gradient-to-r from-slate-900 via-slate-800 to-slate-700 bg-clip-text text-transparent">Teachers</h1>
+            <h1 className="text-2xl sm:text-3xl font-bold tracking-tight bg-gradient-to-r from-slate-900 via-slate-800 to-slate-700 bg-clip-text text-transparent">{staffPlural}</h1>
             <p className="text-sm text-slate-500">{searchQuery ? filteredTeachers.length + ' of ' + teachers.length + ' found' : teachers.length + ' registered'}</p>
           </div>
         </div>
@@ -196,8 +206,8 @@ export default function TeachersPage() {
       <div className="grid grid-cols-3 gap-3">
         {[
           { icon: Users, label: 'Total', value: teacherStats.total, color: '#6366F1', bg: '#EEF2FF' },
-          { icon: GraduationCap, label: 'Form Masters', value: teacherStats.formTeachers, color: '#10B981', bg: '#ECFDF5' },
-          { icon: BookOpen, label: 'Subject Teachers', value: teacherStats.subjectTeachers, color: '#F59E0B', bg: '#FFFBEB' },
+          { icon: GraduationCap, label: leadPlural, value: teacherStats.formTeachers, color: '#10B981', bg: '#ECFDF5' },
+          { icon: BookOpen, label: courseRolePlural, value: teacherStats.subjectTeachers, color: '#F59E0B', bg: '#FFFBEB' },
         ].map((s) => {
           const Icon = s.icon
           return (
@@ -223,7 +233,7 @@ export default function TeachersPage() {
           <div className="relative">
             <Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" strokeWidth={2.2} />
             <input type="text" value={searchQuery} onChange={(e) => { setSearchQuery(e.target.value.trim()); setDisplayCount(PAGE_SIZE) }}
-              placeholder="Search teachers…"
+              placeholder={`Search ${staffLower}s…`}
               className="pl-9 pr-3 py-1.5 rounded-lg bg-slate-50 border border-slate-200 text-xs text-slate-900 placeholder-slate-400 outline-none focus:border-blue-400 focus:bg-white transition w-48 sm:w-64" />
           </div>
         </div>
@@ -252,7 +262,7 @@ export default function TeachersPage() {
             <div className="w-20 h-20 rounded-3xl bg-gradient-to-br from-emerald-500 to-green-600 flex items-center justify-center text-white mb-4 shadow-xl shadow-emerald-500/30">
               <Users size={36} strokeWidth={2} />
             </div>
-            <h3 className="text-lg font-bold text-slate-900 tracking-tight">No teachers registered</h3>
+            <h3 className="text-lg font-bold text-slate-900 tracking-tight">No {staffLower}s registered</h3>
             <p className="mt-2 text-sm text-slate-500 max-w-xs">Tap "Add New" to register a teacher</p>
           </div>
         ) : searchQuery && filteredTeachers.length === 0 ? (
@@ -302,7 +312,7 @@ export default function TeachersPage() {
                     <div className="flex flex-col items-end gap-1 flex-shrink-0">
                       {isFormTeacher && (
                         <span className="px-2 py-0.5 rounded-md bg-emerald-50 border border-emerald-200 text-[10px] font-semibold text-emerald-700 flex items-center gap-1">
-                          <ClipboardList size={11} /> Form Teacher
+                          <ClipboardList size={11} /> {leadLabel}
                         </span>
                       )}
                       {assigns > 0 && (
@@ -368,10 +378,10 @@ export default function TeachersPage() {
               <div className="w-12 h-12 rounded-xl bg-red-100 flex items-center justify-center text-red-600">
                 <Trash2 size={24} strokeWidth={2} />
               </div>
-              <h3 className="text-lg font-bold text-slate-900">Delete teacher?</h3>
+              <h3 className="text-lg font-bold text-slate-900">Delete {staffLower}?</h3>
             </div>
             <p className="text-sm text-slate-600 mb-5">
-              This will permanently delete <strong>{teacherName(deleteConfirm)}</strong> ({deleteConfirm.staff_id}). Their class and subject assignments will be cleared. This action cannot be undone.
+              This will permanently delete <strong>{teacherName(deleteConfirm)}</strong> ({deleteConfirm.staff_id}). {isTertiary ? 'Their course assignments will be cleared.' : 'Their class and subject assignments will be cleared.'} This action cannot be undone.
             </p>
             <div className="flex gap-3">
               <button onClick={() => setDeleteConfirm(null)} className="flex-1 px-4 py-2.5 rounded-lg border border-slate-300 text-slate-700 font-semibold text-sm hover:bg-slate-50">Cancel</button>
@@ -416,8 +426,8 @@ function TeacherDetailModal({ teacher, classes, classSubjects, onClose, onEdit, 
               <h2 className="text-lg font-bold text-slate-900 tracking-tight truncate">{name || 'Unknown'}</h2>
               <div className="flex flex-wrap gap-1.5 mt-1.5">
                 {teacher.staff_id && <span className="px-2 py-0.5 rounded bg-blue-50 text-[11px] font-semibold text-blue-700">{teacher.staff_id}</span>}
-                {ftClass && <span className="px-2 py-0.5 rounded bg-emerald-50 text-[11px] font-semibold text-emerald-700">Form Teacher</span>}
-                {assigned.length > 0 && <span className="px-2 py-0.5 rounded bg-amber-50 text-[11px] font-semibold text-amber-700">{assigned.length} Subject{assigned.length !== 1 ? 's' : ''}</span>}
+                {ftClass && <span className="px-2 py-0.5 rounded bg-emerald-50 text-[11px] font-semibold text-emerald-700">{isTertiary ? 'Course Lead' : 'Form Teacher'}</span>}
+                {assigned.length > 0 && <span className="px-2 py-0.5 rounded bg-amber-50 text-[11px] font-semibold text-amber-700">{assigned.length} {isTertiary ? 'Course' : 'Subject'}{assigned.length !== 1 ? 's' : ''}</span>}
               </div>
             </div>
             <button onClick={onClose} className="p-1 text-slate-400 hover:text-slate-600"><X size={22} /></button>
@@ -433,7 +443,7 @@ function TeacherDetailModal({ teacher, classes, classSubjects, onClose, onEdit, 
           {teacher.home_address && <Row Icon={MapPin} iconBg="bg-red-50" iconColor="text-red-700" label="Home Address" value={teacher.home_address} />}
           {assigned.length > 0 && (
             <>
-              <div className="mt-4 mb-2 text-[11px] font-bold text-slate-400 tracking-wider">SUBJECT ASSIGNMENTS</div>
+              <div className="mt-4 mb-2 text-[11px] font-bold text-slate-400 tracking-wider">{isTertiary ? 'COURSE ASSIGNMENTS' : 'SUBJECT ASSIGNMENTS'}</div>
               <div className="flex flex-wrap gap-2">
                 {assigned.map((a, i) => (
                   <span key={i} className="px-2.5 py-1.5 rounded-lg bg-blue-50 border border-blue-200 text-xs font-semibold text-blue-700">
@@ -527,7 +537,7 @@ function AddTeacherModal({ classes, schoolId, onClose, onSaved }: { classes: Sch
         <div className="p-6 pb-4">
           <div className="flex items-center gap-3">
             <div className="w-11 h-11 rounded-xl bg-emerald-100 flex items-center justify-center text-emerald-700"><UserPlus size={22} strokeWidth={2.2} /></div>
-            <div className="flex-1"><h2 className="text-lg font-bold text-slate-900 tracking-tight">Add New Teacher</h2><p className="text-xs text-slate-500">Username + password auto-generated</p></div>
+            <div className="flex-1"><h2 className="text-lg font-bold text-slate-900 tracking-tight">Add New Lecturer</h2><p className="text-xs text-slate-500">Username + password auto-generated</p></div>
             <button onClick={onClose} className="p-1 text-slate-400 hover:text-slate-600"><X size={22} /></button>
           </div>
         </div>
@@ -573,7 +583,7 @@ function AddTeacherModal({ classes, schoolId, onClose, onSaved }: { classes: Sch
         <div className="border-t border-slate-100 p-6 pt-3 flex gap-3">
           <button onClick={onClose} disabled={saving} className="flex-1 h-11 rounded-lg border border-slate-300 text-slate-700 font-semibold text-sm hover:bg-slate-50 disabled:opacity-50">Cancel</button>
           <button onClick={save} disabled={saving} className="flex-1 h-11 rounded-lg bg-emerald-600 text-white font-semibold text-sm hover:bg-emerald-700 disabled:bg-slate-200 disabled:text-slate-400 flex items-center justify-center gap-2">
-            {saving ? <Loader2 size={18} className="animate-spin" /> : 'Save Teacher'}
+            {saving ? <Loader2 size={18} className="animate-spin" /> : 'Save Lecturer'}
           </button>
         </div>
       </div>

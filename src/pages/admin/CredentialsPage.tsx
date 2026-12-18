@@ -62,6 +62,21 @@ function needsRegen(secret: string, isTeacher: boolean): boolean {
 }
 
 // Mirrors Flutter username generator
+function makeUniqueUsername(item: any, isTeacher: boolean, existingUsernames: Set<string>): string {
+  const fn = (item.first_name || '').toString().toLowerCase().replace(/[^a-z]/g, '')
+  const ln = (item.last_name || '').toString().toLowerCase().replace(/[^a-z]/g, '')
+  const idPart = (item.staff_id || item.admission_no || '').toString().toLowerCase().replace(/[^a-z0-9]/g, '').slice(-4)
+  const base = [fn, ln].filter(Boolean).join('.') || (isTeacher ? 'lec' : 'stu')
+  let candidate = existingUsernames.has(base) && idPart ? `${base}.${idPart}` : base
+  let n = 2
+  while (existingUsernames.has(candidate)) {
+    candidate = `${base}${n}`
+    n += 1
+  }
+  existingUsernames.add(candidate)
+  return candidate
+}
+
 function makeUsername(item: any, isTeacher: boolean): string {
   const fn = (item.first_name || '').toString().toLowerCase().replace(/[^a-z]/g, '')
   const ln = (item.last_name || '').toString().toLowerCase().replace(/[^a-z]/g, '')
@@ -83,7 +98,9 @@ function copyToClipboard(text: string, label: string, onDone: (msg: string) => v
 export default function CredentialsPage() {
   const { user } = useAuth()
   const schoolId = user?.id || ''
+  const [schoolProfile, setSchoolProfile] = useState<any>(null)
 
+  const isTertiary = typeof window !== 'undefined' && window.location.pathname.startsWith('/dashboard/tertiary')
   const [tab, setTab] = useState<Tab>('teachers')
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
@@ -104,10 +121,11 @@ export default function CredentialsPage() {
     ;(async () => {
       setLoading(true)
       try {
-        const [tRes, sRes, cRes] = await Promise.all([
+        const [tRes, sRes, cRes, schRes] = await Promise.all([
           dbProxy.rpc('get_teacher_credentials', { p_school_id: schoolId }),
           dbProxy.rpc('get_student_credentials', { p_school_id: schoolId }),
           dbProxy.from('classes').select('id, name, section').eq('school_id', schoolId).order('name'),
+        dbProxy.from('schools').select('id, name, logo_url, address, motto').eq('id', schoolId).maybeSingle(),
         ])
         if (tRes.error) throw tRes.error
         if (sRes.error) throw sRes.error
@@ -118,6 +136,7 @@ export default function CredentialsPage() {
         setTeachers(tData as Teacher[])
         setStudents(sData as Student[])
         setClasses(cRes.data || [])
+      if (schRes?.data) setSchoolProfile(schRes.data)
       } catch (e: any) {
         setError(e.message || 'Failed to load')
       } finally {
@@ -173,7 +192,7 @@ export default function CredentialsPage() {
         updates.pin = secret
       }
       if (!item.username) {
-        updates.username = makeUsername(item, isTeacher)
+        updates.username = makeUniqueUsername(item, isTeacher, new Set([...teachers.map((t: any) => (t.username || '').toLowerCase()), ...students.map((s: any) => (s.username || '').toLowerCase())]))
       }
       const { error } = await dbProxy
         .from(isTeacher ? 'teachers' : 'students')
@@ -214,7 +233,7 @@ export default function CredentialsPage() {
     try {
       for (const it of missing) {
         const updates: Record<string, string> = {
-          username: makeUsername(it, isTeacher),
+          username: makeUniqueUsername(it, isTeacher, new Set([...teachers.map((t: any) => (t.username || '').toLowerCase()), ...students.map((s: any) => (s.username || '').toLowerCase())])),
         }
         if (isTeacher) {
           updates.password = generateStrongPassword()
@@ -234,7 +253,7 @@ export default function CredentialsPage() {
         .order('first_name')
       if (isTeacher) setTeachers((fresh || []) as Teacher[])
       else setStudents((fresh || []) as Student[])
-      setSuccessMsg(`Generated credentials for ${missing.length} ${isTeacher ? 'teacher(s)' : 'student(s)'}`)
+      setSuccessMsg(`Generated credentials for ${missing.length} ${isTeacher ? (isTertiary ? 'lecturer(s)' : 'teacher(s)') : 'student(s)'}`)
     } catch (e: any) {
       setError(e.message || 'Bulk generate failed')
     } finally {
@@ -254,20 +273,20 @@ export default function CredentialsPage() {
       const secret = isTeacher ? (it.password || '(not set)') : (it.pin || '(not set)')
       const cls = !isTeacher && it.class_id ? classMap[it.class_id]?.name || '' : ''
       return `
-        <div style="page-break-after: always; padding: 24px; border: 1px solid #e5e7eb; border-radius: 8px; margin-bottom: 16px; font-family: Arial, sans-serif;">
-          <div style="text-align: center; border-bottom: 2px solid #0D9488; padding-bottom: 12px; margin-bottom: 16px;">
-            <h2 style="color: #0D9488; margin: 0;">SmartEdu Credentials</h2>
+        <div style="page-break-inside: avoid; break-inside: avoid; padding: 12px 14px; border: 1px dashed #9ca3af; border-radius: 8px; font-family: Arial, sans-serif;">
+          <div style="text-align: center; border-bottom: 2px solid #0D9488; padding-bottom: 6px; margin-bottom: 8px;">
+            <h2 style="color: #0D9488; margin: 0; font-size: 15px;">${schoolProfile?.name || user?.name || user?.school_name || 'School'} — ${isTeacher ? 'Teacher' : 'Student'} Credentials</h2>
             <p style="color: #6b7280; margin: 4px 0 0; font-size: 12px;">Keep this safe — do not share</p>
           </div>
-          <table style="width: 100%; font-size: 14px;">
-            <tr><td style="padding: 6px 0; color: #6b7280; width: 120px;">Name:</td><td style="font-weight: 600;">${name}</td></tr>
-            ${cls ? `<tr><td style="padding: 6px 0; color: #6b7280;">Class:</td><td>${cls}</td></tr>` : ''}
-            ${!isTeacher && it.admission_no ? `<tr><td style="padding: 6px 0; color: #6b7280;">Admission No:</td><td>${it.admission_no}</td></tr>` : ''}
-            ${isTeacher && it.staff_id ? `<tr><td style="padding: 6px 0; color: #6b7280;">Staff ID:</td><td>${it.staff_id}</td></tr>` : ''}
-            <tr><td style="padding: 6px 0; color: #6b7280;">Username:</td><td style="font-family: monospace; font-weight: 600; color: #0D9488;">${username}</td></tr>
-            <tr><td style="padding: 6px 0; color: #6b7280;">${secretLabel}:</td><td style="font-family: monospace; font-weight: 700; color: #dc2626; font-size: 16px;">${secret}</td></tr>
+          <table style="width: 100%; font-size: 12.5px; border-collapse: collapse;">
+            <tr><td style="padding: 3px 0; color: #6b7280; width: 120px;">Name:</td><td style="font-weight: 600;">${name}</td></tr>
+            ${cls ? `<tr><td style="padding: 3px 0; color: #6b7280;">Class:</td><td>${cls}</td></tr>` : ''}
+            ${!isTeacher ? `<tr><td style="padding: 3px 0; color: #6b7280;">Admission No:</td><td style="font-family: monospace; font-weight: 700; color: #0D9488;">${it.admission_no || '(not set)'}</td></tr>` : ''}
+            ${isTeacher && it.staff_id ? `<tr><td style="padding: 3px 0; color: #6b7280;">Staff ID:</td><td>${it.staff_id}</td></tr>` : ''}
+            ${isTeacher ? `<tr><td style="padding: 3px 0; color: #6b7280;">Username:</td><td style="font-family: monospace; font-weight: 600; color: #0D9488;">${username}</td></tr>` : ''}
+            <tr><td style="padding: 3px 0; color: #6b7280;">${secretLabel}:</td><td style="font-family: monospace; font-weight: 700; color: #dc2626; font-size: 16px;">${secret}</td></tr>
           </table>
-          <p style="margin-top: 16px; font-size: 11px; color: #9ca3af; text-align: center;">Slip ${i + 1} of ${items.length}</p>
+          <p style="margin: 6px 0 0; font-size: 10px; color: #9ca3af; text-align: center;">Use Admission No and PIN to login. Slip ${i + 1} of ${items.length}</p>
         </div>
       `
     }).join('')
@@ -275,9 +294,9 @@ export default function CredentialsPage() {
       <html>
         <head>
           <title>${isTeacher ? 'Teacher' : 'Student'} Credentials</title>
-          <style>@media print { body { margin: 0; } }</style>
+          <style>@page { margin: 10mm; } @media print { body { margin: 0; } } body { margin: 0; } .slips { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }</style>
         </head>
-        <body>${slips}</body>
+        <body><div class="slips">${slips}</div></body>
       </html>
     `)
     win.document.close()
@@ -324,7 +343,7 @@ export default function CredentialsPage() {
       {/* Tabs */}
       <div className="flex gap-1 bg-white/90 backdrop-blur-sm rounded-xl shadow-lg shadow-slate-200/40 border border-slate-200/60 p-1">
         <button onClick={() => setTab('teachers')} className={`flex-1 py-2 rounded-lg text-sm font-medium transition ${tab === 'teachers' ? 'bg-slate-900 text-white shadow-sm' : 'text-slate-600 hover:bg-slate-50'}`}>
-          Teachers ({teachers.length})
+          {isTertiary ? `Lecturers (${teachers.length})` : `Teachers (${teachers.length})`}
         </button>
         <button onClick={() => setTab('students')} className={`flex-1 py-2 rounded-lg text-sm font-medium transition ${tab === 'students' ? 'bg-slate-900 text-white shadow-sm' : 'text-slate-600 hover:bg-slate-50'}`}>
           Students ({students.length})
@@ -359,13 +378,13 @@ export default function CredentialsPage() {
           <input
             value={search}
             onChange={e => setSearch(e.target.value)}
-            placeholder={`Search ${tab === 'teachers' ? 'teachers' : 'students'}...`}
+            placeholder={`Search ${tab === 'teachers' ? (isTertiary ? 'lecturers' : 'teachers') : 'students'}...`}
             className="w-full pl-9 pr-3 py-2 border border-slate-200 rounded-lg text-sm text-slate-900 focus:border-cyan-500 focus:ring-2 focus:ring-cyan-100 outline-none transition"
           />
         </div>
         {tab === 'students' && (
           <select value={classFilter} onChange={e => setClassFilter(e.target.value)} className="px-3 py-2 border border-slate-200 rounded-lg text-sm text-slate-900 focus:border-cyan-500 focus:ring-2 focus:ring-cyan-100 outline-none transition">
-            <option value="">All Classes</option>
+            <option value="">{isTertiary ? 'All Cohorts' : 'All Classes'}</option>
             {classes.map(c => <option key={c.id} value={c.id}>{c.name}{c.section ? ` (${c.section})` : ''}</option>)}
           </select>
         )}
@@ -394,9 +413,9 @@ export default function CredentialsPage() {
                 <th className="text-left text-[11px] font-bold text-slate-500 uppercase tracking-wider px-4 py-3">#</th>
                 <th className="text-left text-[11px] font-bold text-slate-500 uppercase tracking-wider px-4 py-3">Name</th>
                 {tab === 'teachers' ? (
-                  <th className="text-left text-[11px] font-bold text-slate-500 uppercase tracking-wider px-4 py-3">Staff ID</th>
+                  <th className="text-left text-[11px] font-bold text-slate-500 uppercase tracking-wider px-4 py-3">{isTertiary ? 'Staff ID' : 'Staff ID'}</th>
                 ) : (
-                  <th className="text-left text-[11px] font-bold text-slate-500 uppercase tracking-wider px-4 py-3">Admission No</th>
+                  <th className="text-left text-[11px] font-bold text-slate-500 uppercase tracking-wider px-4 py-3">{isTertiary ? 'Matric No' : 'Admission No'}</th>
                 )}
                 <th className="text-left text-[11px] font-bold text-slate-500 uppercase tracking-wider px-4 py-3">Username</th>
                 <th className="text-left text-[11px] font-bold text-slate-500 uppercase tracking-wider px-4 py-3">{tab === 'teachers' ? 'Password' : 'PIN'}</th>
@@ -411,7 +430,7 @@ export default function CredentialsPage() {
                     <div className="w-16 h-16 mx-auto bg-slate-50 rounded-full flex items-center justify-center mb-3">
                       {tab === 'teachers' ? <GraduationCap className="w-8 h-8 text-gray-300" /> : <Users className="w-8 h-8 text-gray-300" />}
                     </div>
-                    <p className="text-slate-400 text-sm">{search ? 'No matches found.' : `No ${tab === 'teachers' ? 'teachers' : 'students'} registered.`}</p>
+                    <p className="text-slate-400 text-sm">{search ? 'No matches found.' : `No ${tab === 'teachers' ? (isTertiary ? 'lecturers' : 'teachers') : 'students'} registered.`}</p>
                   </td>
                 </tr>
               ) : (

@@ -9,6 +9,7 @@ import {
 export default function TertiaryExamsPage() {
   const { user } = useAuth() as { user: any }
   const isLecturer = user?.role === 'teacher'
+  const isStudent = user?.role === 'student'
   const lecturerId = user?.id || user?.teacher_id || user?.teacherId || ''
   const schoolId = user?.school_id || user?.schoolId || (!isLecturer ? user?.id : '') || ''
   const [loading, setLoading] = useState(true)

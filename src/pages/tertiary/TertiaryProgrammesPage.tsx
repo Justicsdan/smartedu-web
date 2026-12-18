@@ -49,7 +49,17 @@ function toBandRow(b: GradeBand): BandRow {
 
 export default function TertiaryProgrammesPage() {
   const { user } = useAuth() as { user: any }
-  const schoolId: string = user?.school_id || user?.schoolId || ''
+  const schoolId: string = (() => {
+const direct = user?.school_id || user?.schoolId || user?.id || ''
+if (direct) return String(direct).trim()
+try {
+  const raw = localStorage.getItem('smartedu_user')
+  const parsed = raw ? JSON.parse(raw) : null
+  return String(parsed?.school_id || parsed?.schoolId || parsed?.id || '').trim()
+} catch {
+  return ''
+}
+})()
 
   const [loading, setLoading] = useState(true)
   const [busy, setBusy] = useState(false)
@@ -62,6 +72,14 @@ export default function TertiaryProgrammesPage() {
   const [showForm, setShowForm] = useState(false)
   const [editingId, setEditingId] = useState<string | null>(null)
   const [form, setForm] = useState({ ...EMPTY_FORM })
+  const [deptOptions, setDeptOptions] = useState([] as any[])
+  const [progOptions, setProgOptions] = useState([] as any[])
+  const [progDeptId, setProgDeptId] = useState('')
+  useEffect(() => {
+    if (!schoolId) return
+    dbProxy.from('uni_departments').select('id, name').eq('school_id', schoolId).order('name').then((r: any) => setDeptOptions(r.data || []))
+    dbProxy.from('uni_programmes').select('id, name').eq('school_id', schoolId).order('name').then((r: any) => setProgOptions(r.data || []))
+  }, [schoolId])
   const [bands, setBands] = useState<BandRow[]>([{ ...BLANK_BAND }])
   const [classBands, setClassBands] = useState<ClassRow[]>([])
 
@@ -102,14 +120,14 @@ export default function TertiaryProgrammesPage() {
 
   const openNew = () => {
     setEditingId(null)
-    setForm({ ...EMPTY_FORM })
+    setForm({ ...EMPTY_FORM }); setProgDeptId('')
     setBands([{ ...BLANK_BAND }])
     setClassBands([])
     setShowForm(true); setError('')
   }
 
   const openEdit = (p: any) => {
-    setEditingId(p.id)
+    setEditingId(p.id); setProgDeptId(p.department_id || '')
     const g = p.grading || null
     setForm({
       name: p.name || '', code: p.code || '', award_type: p.award_type || '',
@@ -234,9 +252,39 @@ export default function TertiaryProgrammesPage() {
         is_active: form.is_active,
         updated_at: new Date().toISOString(),
       }
-      const res = editingId
-        ? await dbProxy.from('uni_programmes').update(payload).eq('id', editingId)
-        : await dbProxy.from('uni_programmes').insert({ ...payload, school_id: schoolId })
+const cleanUuidPayload = (obj: Record<string, any>) =>
+  Object.fromEntries(
+    Object.entries(obj).map(([k, v]) => [k, v === '' ? null : v])
+  )
+
+      ;(payload as any).department_id = progDeptId || null
+      if (!editingId && !schoolId) {
+    throw new Error('Missing school ID on session. Please sign out and sign in again.')
+  }
+  const cleanPayload = Object.fromEntries(
+    Object.entries(payload).map(([k, v]) => [k, v === '' ? null : v])
+  )
+  const res = editingId
+        ? await dbProxy.from('uni_programmes').update(cleanUuidPayload(payload)).eq('id', editingId)
+        : await (async () => {
+        const uuidRe = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
+        let targetSchoolId = (schoolId || '').trim()
+        if (!uuidRe.test(targetSchoolId)) {
+          try {
+            const raw = localStorage.getItem('smartedu_user')
+            const parsed = raw ? JSON.parse(raw) : null
+            const fallback = String(parsed?.school_id || parsed?.schoolId || parsed?.id || '').trim()
+            if (uuidRe.test(fallback)) targetSchoolId = fallback
+          } catch {}
+        }
+        if (!uuidRe.test(targetSchoolId)) {
+          throw new Error(`Invalid school UUID ("${targetSchoolId}"). Please sign out and sign in again.`)
+        }
+        const cleaned: Record<string, any> = cleanUuidPayload(payload)
+    delete cleaned.updated_at
+    if (cleaned.classification == null) delete cleaned.classification
+    return dbProxy.from('uni_programmes').insert({ ...cleaned, school_id: targetSchoolId })
+      })()
       if (res.error) throw res.error
       flash(editingId ? 'Programme updated' : 'Programme created')
       setShowForm(false); setEditingId(null)
@@ -291,6 +339,11 @@ export default function TertiaryProgrammesPage() {
   if (loading) {
     return (
       <div className="flex items-center justify-center min-h-[60vh]">
+      <div className="hidden print:block px-5 py-3 border-b border-slate-200 text-xs text-slate-700 bg-white mb-4">
+    <div className="font-bold text-sm text-slate-900">Tertiary Programmes Directory</div>
+    <div>Printed: {new Date().toLocaleDateString()} · Total Programmes: {programmes.length}</div>
+  </div>
+
         <div className="flex flex-col items-center gap-3">
           <div className="w-12 h-12 border-4 border-violet-500 border-t-transparent rounded-full animate-spin" />
           <span className="text-sm font-semibold text-slate-700">Loading programmes...</span>
@@ -306,7 +359,14 @@ export default function TertiaryProgrammesPage() {
           <h1 className="text-2xl font-bold bg-gradient-to-r from-violet-700 to-purple-600 bg-clip-text text-transparent">Programmes</h1>
           <p className="text-sm text-slate-500 mt-1">Each programme has its own grading scale, classification and rules.</p>
         </div>
-        <button onClick={openNew} className={primaryBtn}><Plus size={16} /> New Programme</button>
+                  <button
+        type="button"
+        onClick={() => window.print()}
+        className="print:hidden px-3.5 py-2 rounded-xl border border-slate-200 bg-white text-slate-700 text-sm font-semibold hover:bg-slate-50 transition"
+      >
+        Print List
+      </button>
+<button onClick={openNew} className={primaryBtn}><Plus size={16} /> New Programme</button>
       </div>
 
       {error && (
@@ -447,6 +507,13 @@ export default function TertiaryProgrammesPage() {
             {classBands.length === 0 && <p className="text-xs text-slate-500">No classification means the award is not classified, for example a certificate.</p>}
           </div>
 
+          <div className="max-w-md">
+            <label className={labelCls}>Department</label>
+            <select value={progDeptId} onChange={(e) => setProgDeptId(e.target.value)} className={inputCls}>
+              <option value="">No department</option>
+              {deptOptions.map((d: any) => <option key={d.id} value={d.id}>{d.name}</option>)}
+            </select>
+          </div>
           <div className="flex gap-2 justify-end">
             <button onClick={() => { setShowForm(false); setEditingId(null) }} className="px-4 py-2.5 rounded-xl text-sm font-semibold text-slate-600 hover:bg-slate-100">Cancel</button>
             <button onClick={save} disabled={busy} className={primaryBtn}>

@@ -79,8 +79,8 @@ export default function FeesPage() {
           dbProxy.from('fee_assignments').select('*').eq('school_id', schoolId).order('assigned_at', { ascending: false }),
           dbProxy.from('classes').select('id, name, section').eq('school_id', schoolId).order('name'),
           dbProxy.from('students').select('id, first_name, middle_name, last_name, class_id, admission_no').eq('school_id', schoolId).order('first_name'),
-          dbProxy.from('academic_sessions').select('id').eq('school_id', schoolId).eq('is_current', true).maybeSingle(),
-          dbProxy.from('terms').select('id').eq('school_id', schoolId).eq('is_current', true).maybeSingle(),
+          dbProxy.from('academic_sessions').select('id').eq('school_id', schoolId).eq('is_current', true).limit(1),
+          dbProxy.from('terms').select('id').eq('school_id', schoolId).eq('is_current', true).limit(1),
         ])
         if (ftRes.error) throw ftRes.error
         if (pRes.error) throw pRes.error

@@ -90,6 +90,7 @@ export default function UniResultsEntry() {
 
   // Fetch the students table for the school
   const [studentsMap, setStudentsMap] = useState<Record<string, any>>({})
+  const [studentProgrammeMap, setStudentProgrammeMap] = useState<Record<string, ProgrammeType>>({})
   useEffect(() => {
     if (!schoolId) return
     dbProxy.from('students').select('id, first_name, last_name, admission_no').eq('school_id', schoolId)
@@ -100,6 +101,20 @@ export default function UniResultsEntry() {
       })
       .catch(() => {})
   }, [schoolId])
+
+  useEffect(() => {
+if (!schoolId) return
+dbProxy.from('uni_profiles').select('student_id, programme_type').eq('school_id', schoolId)
+  .then(({ data }: any) => {
+    const map: Record<string, ProgrammeType> = {}
+    for (const p of (data || [])) {
+      if (p.student_id && p.programme_type === 'ijmb') map[p.student_id] = 'ijmb'
+      else if (p.student_id && p.programme_type === 'degree') map[p.student_id] = 'degree'
+    }
+    setStudentProgrammeMap(map)
+  })
+  .catch(() => {})
+}, [schoolId])
 
   const course = courses.find(c => c.id === selectedCourse)
   const programmeType: ProgrammeType =
@@ -318,7 +333,7 @@ export default function UniResultsEntry() {
                 <thead className="bg-slate-50 text-slate-600 text-[10px] uppercase tracking-wider font-semibold">
                   <tr>
                     <th className="px-5 py-3 text-left">Student</th>
-                    <th className="px-3 py-3 text-left">Adm No</th>
+                    <th className="px-3 py-3 text-left">Matric No</th>
                     <th className="px-3 py-3 text-center w-32">Score (0–100)</th>
                     <th className="px-3 py-3 text-center w-16">Grade</th>
                     {isIjmb ? (
@@ -384,7 +399,7 @@ export default function UniResultsEntry() {
                             }`}>{activeGrade}</span>
                           ) : <span className="text-slate-300">—</span>}
                         </td>
-                        {isIjmb ? (
+                        {(rowProg === 'ijmb' || isIjmb) ? (
                           <>
                             <td className="px-3 py-3 text-center font-semibold text-slate-700">
                               {computed?.ijmbPoints !== null && computed?.ijmbPoints !== undefined

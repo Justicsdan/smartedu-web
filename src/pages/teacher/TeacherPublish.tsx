@@ -51,16 +51,16 @@ export default function TeacherPublish() {
       try {
         const [fmRes, sessRes, termRes] = await Promise.all([
           dbProxy.from('classes').select('id, name, section, tier').eq('school_id', schoolId).eq('class_teacher_id', teacherId).maybeSingle(),
-          dbProxy.from('academic_sessions').select('id').eq('school_id', schoolId).eq('is_current', true).maybeSingle(),
-          dbProxy.from('terms').select('id').eq('school_id', schoolId).eq('is_current', true).maybeSingle(),
+          dbProxy.from('academic_sessions').select('id').eq('school_id', schoolId).eq('is_current', true).limit(1),
+          dbProxy.from('terms').select('id').eq('school_id', schoolId).eq('is_current', true).limit(1),
         ])
         if (fmRes.data) {
           setClassInfo(fmRes.data)
-          if (sessRes.data) setSessionId(sessRes.data.id)
-          if (termRes.data) setTermId(termRes.data.id)
+          const _s=Array.isArray(sessRes?.data)?sessRes.data[0]:sessRes?.data;if(_s?.id)setSessionId(_s.id)
+          const _t=Array.isArray(termRes?.data)?termRes.data[0]:termRes?.data;if(_t?.id)setTermId(_t.id)
           const { data: studs } = await dbProxy.from('students').select('id, first_name, last_name, admission_no').eq('class_id', fmRes.data.id).order('first_name')
           setStudents((studs || []) as StudentLite[])
-          const { data: sums } = await dbProxy.from('student_term_summaries').select('*').eq('school_id', schoolId).eq('class_id', fmRes.data.id).eq('session_id', sessRes.data?.id || '').eq('term_id', termRes.data?.id || '')
+          const { data: sums } = await dbProxy.from('student_term_summaries').select('*').eq('school_id', schoolId).eq('class_id', fmRes.data.id).eq('session_id', (Array.isArray(sessRes?.data)?sessRes.data[0]?.id:sessRes?.data?.id) || '').eq('term_id', (Array.isArray(termRes?.data)?termRes.data[0]?.id:termRes?.data?.id) || '')
           setSummaries((sums || []) as Summary[])
         }
       } catch (e: any) { setError(e.message) } finally { setLoading(false) }

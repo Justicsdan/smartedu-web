@@ -37,15 +37,17 @@ export default function AdminDashboard() {
   const [isAceMode, setIsAceMode] = useState(false)
   const [scores, setScores] = useState<any[]>([])
   const [chartSettings, setChartSettings] = useState<Record<string, any> | null>(null)
-  const [sessionInfo, setSessionInfo] = useState<{ sessionId: string; termId: string } | null>(null)
+  const [sessionInfo, setSessionInfo] = useState<{ sessionId: string; termId: string; sessionName?: string; termName?: string } | null>(null)
+  const [activeSessionName, setActiveSessionName] = useState("")
+  const [activeTermName, setActiveTermName] = useState("")
   const [subjects, setSubjects] = useState<{ id: string; name: string }[]>([])
   const [recordingProgress, setRecordingProgress] = useState<{ classId: string; className: string; section: string; total: number; scored: number; pct: number }[]>([])
 
   const schoolName = user.name || user.school_name || user.schoolName || 'School Portal'
   const schoolLogoUrl = user.logo_url || user.school_logo_url || user.schoolLogoUrl || ''
   const schoolPrimary = chartSettings?.primary_color || '#1e7a3c'
-  const currentSession = chartSettings?.current_session || ''
-  const currentTerm = chartSettings?.current_term || ''
+  const currentSession = activeSessionName || chartSettings?.current_session || ''
+  const currentTerm = activeTermName || chartSettings?.current_term || ''
 
   useEffect(() => {
     const userData = JSON.parse(localStorage.getItem('smartedu_user') || '{}')
@@ -56,7 +58,7 @@ export default function AdminDashboard() {
   const fetchStats = async (userData: any) => {
     setLoading(true); setError('')
     try {
-      const schoolId = userData.id || userData.school_id || userData.schoolId
+      const schoolId = userData.school_id || userData.schoolId || userData.id
       if (!schoolId) { setLoading(false); return }
 
       const [studentsRes, teachersRes, classesRes, subjectsRes, assignmentsRes, cbtRes] = await Promise.all([
@@ -80,8 +82,8 @@ export default function AdminDashboard() {
       const [scoresRes, settingsRes, sessRes, termRes, subjectsListRes] = await Promise.all([
         dbProxy.from('scores').select('total, subject_id').eq('school_id', schoolId).get(),
         dbProxy.from('school_settings').select('*').eq('school_id', schoolId).maybeSingle(),
-        dbProxy.from('academic_sessions').select('id').eq('school_id', schoolId).eq('is_current', true).maybeSingle(),
-        dbProxy.from('terms').select('id').eq('school_id', schoolId).eq('is_current', true).maybeSingle(),
+        dbProxy.from('academic_sessions').select('id, name').eq('school_id', schoolId).eq('is_current', true).limit(1),
+        dbProxy.from('terms').select('id, name').eq('school_id', schoolId).eq('is_current', true).limit(1),
         dbProxy.from('subjects').select('id, name').eq('school_id', schoolId).get(),
       ])
 
@@ -98,6 +100,8 @@ export default function AdminDashboard() {
         setIsAceMode((settingsRes.data.curriculum_mode || '').toLowerCase() === 'ace')
       }
       if (subjectsListRes.data) setSubjects(subjectsListRes.data as any[])
+      if (sessRes.data) setActiveSessionName(sessRes.data.name || '')
+      if (termRes.data) setActiveTermName(termRes.data.name || '')
       if (sessRes.data && termRes.data) {
         const activeSessionId = sessRes.data.id
         const activeTermId = termRes.data.id

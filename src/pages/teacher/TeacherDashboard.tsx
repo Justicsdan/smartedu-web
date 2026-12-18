@@ -44,6 +44,8 @@ export default function TeacherDashboard() {
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
   const [settings, setSettings] = useState<any>(null)
+  const [activeSessionName, setActiveSessionName] = useState("")
+  const [activeTermName, setActiveTermName] = useState("")
   const [schoolInfo, setSchoolInfo] = useState<any>(null)
 
   // Role detection
@@ -68,8 +70,8 @@ export default function TeacherDashboard() {
   const teacherId = user?.id || ''
   const displayName = fullName(user) || 'Teacher'
   const schoolPrimary = settings?.primary_color || '#1e7a3c'
-  const currentSession = settings?.current_session || ''
-  const currentTerm = settings?.current_term || ''
+  const currentSession = activeSessionName || settings?.current_session || ''
+  const currentTerm = activeTermName || settings?.current_term || ''
 
   useEffect(() => {
     if (!teacherId || !schoolId) return
@@ -141,8 +143,10 @@ export default function TeacherDashboard() {
 
         // Score progress: how many students have scores entered by this teacher
         if (csList.length > 0) {
-          const { data: sessRes } = await dbProxy.from('academic_sessions').select('id').eq('school_id', schoolId).eq('is_current', true).maybeSingle()
-          const { data: termRes } = await dbProxy.from('terms').select('id').eq('school_id', schoolId).eq('is_current', true).maybeSingle()
+          const { data: sessRes } = await dbProxy.from('academic_sessions').select('id, name').eq('school_id', schoolId).eq('is_current', true).limit(1)
+          if (sessRes?.name) setActiveSessionName(sessRes.name)
+          const { data: termRes } = await dbProxy.from('terms').select('id, name').eq('school_id', schoolId).eq('is_current', true).limit(1)
+          if (termRes?.name) setActiveTermName(termRes.name)
           if (sessRes && termRes) {
             const subjectIdsStr = subjectIds
             const { data: scoresData } = await dbProxy.from('scores').select('student_id').eq('school_id', schoolId).eq('session_id', sessRes.id).eq('term_id', termRes.id).in('subject_id', subjectIdsStr)

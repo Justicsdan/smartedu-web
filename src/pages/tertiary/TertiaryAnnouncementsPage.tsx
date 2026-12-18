@@ -7,6 +7,7 @@ import {
 
 export default function TertiaryAnnouncementsPage() {
   const { user } = useAuth() as { user: any }
+  const isStudent = user?.role === 'student'
   const schoolId = user?.school_id || user?.schoolId || user?.id || ''
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
@@ -103,10 +104,12 @@ export default function TertiaryAnnouncementsPage() {
           <h1 className="text-2xl sm:text-3xl font-bold tracking-tight bg-gradient-to-r from-slate-900 via-slate-800 to-slate-700 bg-clip-text text-transparent">Announcements</h1>
           <p className="text-sm text-slate-500 mt-1.5">Post university-wide notices and updates</p>
         </div>
+        {!isStudent && (
         <button onClick={() => setShowForm(true)}
           className="inline-flex items-center gap-1.5 px-5 py-2.5 rounded-xl bg-gradient-to-r from-violet-600 to-purple-600 hover:from-violet-700 hover:to-purple-700 text-white text-sm font-bold shadow-lg shadow-violet-500/30 hover:-translate-y-0.5 transition-all">
           <Plus size={14} strokeWidth={2.4} /> New Announcement
         </button>
+        )}
       </div>
 
       {error && (
@@ -154,9 +157,11 @@ export default function TertiaryAnnouncementsPage() {
                   <button onClick={() => togglePin(a.id, a.is_pinned)} className="w-8 h-8 rounded-lg bg-amber-50 hover:bg-amber-100 flex items-center justify-center text-amber-600 transition" title="Pin/Unpin">
                     <Pin size={15} strokeWidth={2.2} />
                   </button>
+                  {!isStudent && (
                   <button onClick={() => handleDelete(a.id)} className="w-8 h-8 rounded-lg bg-red-50 hover:bg-red-100 flex items-center justify-center text-red-600 transition" title="Delete">
                     <Trash2 size={15} strokeWidth={2.2} />
                   </button>
+                  )}
                 </div>
               </div>
             </div>

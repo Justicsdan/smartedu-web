@@ -126,6 +126,7 @@ export default function StudentEditModal({
         gender: form.gender ? form.gender.toLowerCase() : null,
         date_of_birth: form.date_of_birth || null,
         class_id: form.class_id || null,
+        ...(form.class_id ? { graduation_status: null } : {}),
         school_level: form.school_level || 'secondary',
         parent_name: form.parent_name.trim() || '',
         parent_phone: form.parent_phone.trim() || '',

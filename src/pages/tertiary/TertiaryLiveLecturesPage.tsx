@@ -8,6 +8,7 @@ import {
 
 export default function TertiaryLiveLecturesPage() {
   const { user } = useAuth() as { user: any }
+  const isStudent = user?.role === 'student'
   const isLecturer = user?.role === 'teacher'
   const lecturerId = user?.id || user?.teacher_id || user?.teacherId || ''
   const schoolId = user?.school_id || user?.schoolId || (!isLecturer ? user?.id : '') || ''
@@ -112,10 +113,12 @@ export default function TertiaryLiveLecturesPage() {
           <h1 className="text-2xl sm:text-3xl font-bold tracking-tight bg-gradient-to-r from-slate-900 via-slate-800 to-slate-700 bg-clip-text text-transparent">Live Lectures</h1>
           <p className="text-sm text-slate-500 mt-1.5">Schedule and host virtual lectures via Zoom, Meet, or Teams</p>
         </div>
+        {!isStudent && (
         <button onClick={() => setShowForm(true)}
           className="inline-flex items-center gap-1.5 px-5 py-2.5 rounded-xl bg-gradient-to-r from-violet-600 to-purple-600 hover:from-violet-700 hover:to-purple-700 text-white text-sm font-bold shadow-lg shadow-violet-500/30 hover:-translate-y-0.5 transition-all">
           <Plus size={14} strokeWidth={2.4} /> Schedule Lecture
         </button>
+        )}
       </div>
 
       {error && (
@@ -157,7 +160,7 @@ export default function TertiaryLiveLecturesPage() {
                       <p className="text-xs text-slate-500 mt-0.5">{lec.status || 'scheduled'}</p>
                     </div>
                   </div>
-                  {(!isLecturer || !lec.teacher_id || lec.teacher_id === lecturerId) && (
+                  {!isStudent && (!isLecturer || !lec.teacher_id || lec.teacher_id === lecturerId) && (
                     <button onClick={() => handleDelete(lec.id)} className="w-8 h-8 rounded-lg bg-red-50 hover:bg-red-100 flex items-center justify-center text-red-600 transition" title="Delete">
                       <Trash2 size={15} strokeWidth={2.2} />
                     </button>
@@ -173,13 +176,13 @@ export default function TertiaryLiveLecturesPage() {
                     className="mt-3 inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-gradient-to-r from-emerald-500 to-green-600 hover:from-emerald-600 hover:to-green-700 text-white text-xs font-bold shadow-md shadow-emerald-500/30 transition-all">
                     <PlayCircle size={14} strokeWidth={2.2} /> Join Lecture
                   </a>
-                )}
+                  )}
               </div>
             )
           })}
         </div>
-      )}
 
+      )}
       {showForm && (
         <div className="fixed inset-0 bg-slate-900/60 backdrop-blur-sm flex items-center justify-center z-50 p-4" onClick={() => setShowForm(false)}>
           <div className="bg-white rounded-2xl shadow-xl max-w-lg w-full" onClick={e => e.stopPropagation()}>

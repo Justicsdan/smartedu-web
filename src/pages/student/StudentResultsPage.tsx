@@ -65,6 +65,19 @@ function StatCard({ icon: Icon, label, value, sub, accent }: {
   )
 }
 
+
+const HABIT_GROUPS: { title: string; items: [string, string][] }[] = [
+  { title: 'Work Habits', items: [['attentive_to_directions','Attentive to directions'],['works_well_independently','Works well independently'],['does_not_disturb_others','Does not disturb others'],['does_work_neatly','Does work neatly'],['responsible_for_materials','Responsible for materials'],['completes_work_required','Completes work required']] },
+  { title: 'Social Traits', items: [['considerate_of_others','Considerate of others'],['is_cooperative','Is cooperative'],['exhibits_self_control','Exhibits self control'],['respectful_of_authority','Respectful of authority'],['responds_well_to_corrections','Responds well to corrections'],['promotes_school_spirit','Promotes school spirit']] },
+  { title: 'Personal Traits', items: [['ability_to_establish_own_goals','Ability to establish own goals'],['successfully_reaches_goals','Successfully reaches goals'],['displays_flexibility','Displays flexibility'],['shows_creativity','Shows creativity'],['general_overall_progress','General overall progress']] },
+]
+const ALPHABET_LESSONS: [string, string][] = [
+  ['ape_antelope_armadillo','Ape, Antelope, Armadillo'],['mule_sunfish_fox','Mule, Sunfish, Fox'],['robin_emu_elephant','Robin, Emu, Elephant'],['buffalo_nightingale_gerbil','Buffalo, Nightingale, Gerbil'],['panther_tiger_peacock','Panther, Tiger, Peacock'],['ibex_inchworm_duck','Ibex, Inchworm, Duck'],['hippopotamus_okapi_ostrich','Hippopotamus, Okapi, Ostrich'],['lizard_kangaroo_cockatoo','Lizard, Kangaroo, Cockatoo'],['giraffe_jaguar_walrus','Giraffe, Jaguar, Walrus'],['unicorn_umbrella_bird_vole','Unicorn, Umbrella Bird, Vole'],['quail_ox_butterfly','Quail, Ox, Butterfly'],['yak_zebra','Yak, Zebra'],
+]
+const ALPHABET_SKILLS: [string, string][] = [
+  ['letter_recognition','Letter Recognition'],['sounding_of_letter','Sounding of Letter'],['letter_formation','Letter Formation'],['blending_of_sounds','Blending of Sounds'],['physical_development','Physical Development'],['bible_memorization','Bible Memorization'],
+]
+
 export default function StudentResultsPage() {
   const { user } = useAuth() as { user: any }
   const [loading, setLoading] = useState(true)
@@ -171,14 +184,12 @@ export default function StudentResultsPage() {
   const publishedSummaries = useMemo(() => summaries.filter((s) => s.is_published), [summaries])
   const publishedTermIds = useMemo(() => new Set(publishedSummaries.map((s) => s.term_id).filter(Boolean)), [publishedSummaries])
   const termScores = useMemo(() => {
-    if (!selectedTermId) return scores
-    return scores.filter((s) => s.term_id === selectedTermId)
+    if (!selectedTermId) return []; const activeTerm = terms.find((t: any) => t.id === selectedTermId); return scores.filter((s) => s.term_id === selectedTermId && (!activeTerm?.session_id || !s.session_id || s.session_id === activeTerm.session_id))
   }, [scores, selectedTermId])
 
   // ACE: filter PACE scores + term report by selected term
   const visiblePaceScores = useMemo(() => {
-    if (!selectedTermId) return acePaceScores
-    return acePaceScores.filter((p: any) => p.term_id === selectedTermId)
+    if (!selectedTermId) return []; const activeTerm = terms.find((t: any) => t.id === selectedTermId); return acePaceScores.filter((p: any) => p.term_id === selectedTermId && (!activeTerm?.session_id || !p.session_id || p.session_id === activeTerm.session_id))
   }, [acePaceScores, selectedTermId])
 
   const currentAceReport = useMemo(() => {
@@ -189,15 +200,15 @@ export default function StudentResultsPage() {
   const visibleScores = useMemo(() => termScores.filter((s) => !s.term_id || publishedTermIds.has(s.term_id)), [termScores, publishedTermIds])
   const currentSummary = useMemo(() => {
     if (!selectedTermId) return publishedSummaries[0] || null
-    return publishedSummaries.find((s) => s.term_id === selectedTermId) || null
+    const activeTerm = terms.find((t: any) => t.id === selectedTermId); const matchSess = (row: any) => !activeTerm?.session_id || !row?.session_id || row.session_id === activeTerm.session_id; return publishedSummaries.find((s) => s.term_id === selectedTermId && matchSess(s)) || null
   }, [publishedSummaries, selectedTermId])
   const currentComment = useMemo(() => {
     if (!selectedTermId) return comments[0] || null
-    return comments.find((c) => c.term_id === selectedTermId) || null
+    const activeTerm = terms.find((t: any) => t.id === selectedTermId); const matchSess = (row: any) => !activeTerm?.session_id || !row?.session_id || row.session_id === activeTerm.session_id; return comments.find((c) => c.term_id === selectedTermId && matchSess(c)) || null
   }, [comments, selectedTermId])
   const currentRatings = useMemo(() => {
     if (!selectedTermId) return ratings[0] || null
-    return ratings.find((r) => r.term_id === selectedTermId) || null
+    const activeTerm = terms.find((t: any) => t.id === selectedTermId); const matchSess = (row: any) => !activeTerm?.session_id || !row?.session_id || row.session_id === activeTerm.session_id; return ratings.find((r) => r.term_id === selectedTermId && matchSess(r)) || null
   }, [ratings, selectedTermId])
 
   const assessmentTypes = useMemo(() => {
@@ -268,15 +279,22 @@ export default function StudentResultsPage() {
   const admissionNo = pickString(student, 'admission_no')
   const studentClass = classInfo ? (classInfo.name + (classInfo.section ? ' ' + classInfo.section : '')) : (student?.class_name || '')
 
-  const handleAcePrint = () => {
+  const handleAcePrint = async () => {
+    let sessionName = ''
+    const activeTermForPrint = terms.find((t: any) => t.id === selectedTermId)
+    if (activeTermForPrint?.session_id) {
+      const { data: sess } = await dbProxy.from('academic_sessions').select('name').eq('id', activeTermForPrint.session_id).maybeSingle()
+      sessionName = sess?.name || ''
+    }
     printAceReportCard({
-      schoolName: schoolInfo?.name || student?.school_name || 'SmartEdu School',
+      schoolName: schoolInfo?.name || student?.school_name || 'School',
       schoolMotto: schoolInfo?.motto || '',
       schoolLogo: schoolInfo?.logo_url || '',
       schoolAddress: schoolInfo?.address || '',
       studentName: displayName,
       admissionNo,
-      sessionName: '',
+      sessionName,
+      className: studentClass,
       termName: currentTermName,
       termEndDate: (() => {
         const t = terms.find((tr: any) => tr.id === selectedTermId)
@@ -310,6 +328,9 @@ export default function StudentResultsPage() {
         hacs_score: currentAceReport.hacs_score,
         nce_score: currentAceReport.nce_score,
         total_score: currentAceReport.total_score,
+        reading_progress: currentAceReport.reading_progress,
+        habits_traits: currentAceReport.habits_traits,
+        alphabet_progress: currentAceReport.alphabet_progress,
       } : null,
     })
   }
@@ -326,7 +347,7 @@ export default function StudentResultsPage() {
     const failed = totalSubjects - passed
 
     printReportCard({
-      schoolName: schoolInfo?.name || student?.school_name || 'SmartEdu School',
+      schoolName: schoolInfo?.name || student?.school_name || 'School',
       schoolMotto: schoolInfo?.motto || '',
       schoolLogo: schoolInfo?.logo_url || '',
       schoolAddress: schoolInfo?.address || '',
@@ -627,7 +648,8 @@ export default function StudentResultsPage() {
               {/* Reading Progress Section — only show if any reading metric has a value > 0 */}
               {((currentAceReport.reading_wpm && Number(currentAceReport.reading_wpm) > 0) ||
                 (currentAceReport.reading_comprehension && Number(currentAceReport.reading_comprehension) > 0) ||
-                (currentAceReport.reading_composite && Number(currentAceReport.reading_composite) > 0)) && (
+                (currentAceReport.reading_composite && Number(currentAceReport.reading_composite) > 0) ||
+                Boolean(currentAceReport.reading_progress)) && (
                 <div className="px-5 pb-4">
                   <div className="border-t border-slate-100 pt-3">
                     <div className="text-[10px] font-bold uppercase tracking-widest text-slate-400 mb-2">Reading Progress</div>
@@ -645,9 +667,66 @@ export default function StudentResultsPage() {
                         <span className="text-sm font-bold text-slate-900">{currentAceReport.reading_composite ?? '—'}</span>
                       </div>
                     </div>
+                    {currentAceReport.reading_progress && (
+                      <p className="mt-2.5 text-xs text-slate-700 bg-slate-50 border border-slate-100 rounded-lg px-3 py-2">{currentAceReport.reading_progress}</p>
+                    )}
                   </div>
                 </div>
               )}
+            </div>
+          )}
+
+          {currentAceReport && (studentClass.includes('Grade 1') || (currentAceReport.alphabet_progress && Object.values(currentAceReport.alphabet_progress).some(v => v))) && (
+            <div className="bg-white rounded-2xl shadow-sm border border-slate-200 p-5 space-y-3">
+              <h3 className="text-base font-bold text-slate-900">Alphabet Progress</h3>
+              <p className="text-xs text-slate-500">E Excellent, G Good, S Satisfactory, N Needs Improvement</p>
+              <div className="overflow-x-auto">
+                <table className="w-full text-xs">
+                  <thead><tr className="bg-slate-50">
+                    <th className="text-left p-2 text-slate-600">Lesson</th>
+                    {ALPHABET_SKILLS.map(([k, label]) => <th key={k} className="p-2 text-slate-600">{label}</th>)}
+                  </tr></thead>
+                  <tbody>
+                    {ALPHABET_LESSONS.map(([lessonKey, lessonLabel]) => (
+                      <tr key={lessonKey} className="border-t border-slate-100">
+                        <td className="p-2 font-medium text-slate-700">{lessonLabel}</td>
+                        {ALPHABET_SKILLS.map(([skillKey]) => (
+                          <td key={skillKey} className="p-2 text-center font-bold text-violet-700">{(currentAceReport.alphabet_progress || {})[lessonKey + '__' + skillKey] || '-'}</td>
+                        ))}
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+              {((currentAceReport.alphabet_progress || {}).civics_1 || (currentAceReport.alphabet_progress || {}).civics_2 || (currentAceReport.alphabet_progress || {}).civics_3) && (
+                <p className="text-sm text-slate-700">Civics: <strong>{[(currentAceReport.alphabet_progress || {}).civics_1, (currentAceReport.alphabet_progress || {}).civics_2, (currentAceReport.alphabet_progress || {}).civics_3].filter(Boolean).join(', ')}</strong></p>
+              )}
+              {((currentAceReport.alphabet_progress || {}).post_test_score || (currentAceReport.alphabet_progress || {}).post_test_date) && (
+                <p className="text-sm text-slate-700">Post Test: <strong>{(currentAceReport.alphabet_progress || {}).post_test_score ? (currentAceReport.alphabet_progress || {}).post_test_score + '%' : ''}</strong> {(currentAceReport.alphabet_progress || {}).post_test_date || ''}</p>
+              )}
+              {(currentAceReport.alphabet_progress || {}).post_test_comments && (
+                <p className="text-sm text-slate-700 italic">"{(currentAceReport.alphabet_progress || {}).post_test_comments}"</p>
+              )}
+            </div>
+          )}
+
+          {currentAceReport && (
+            <div className="bg-white rounded-2xl shadow-sm border border-slate-200 p-5 space-y-4">
+              <div>
+                <h3 className="text-base font-bold text-slate-900">Desirable Habits and Traits</h3>
+                <p className="text-xs text-slate-500">E Excellent, G Good, S Satisfactory, N Needs Improvement</p>
+              </div>
+              {HABIT_GROUPS.map(group => (
+                <div key={group.title} className="space-y-1">
+                  <p className="text-xs font-bold uppercase tracking-wide text-violet-700">{group.title}</p>
+                  {group.items.map(([key, label]) => (
+                    <div key={key} className="flex items-center justify-between border-b border-slate-50 py-1">
+                      <span className="text-sm text-slate-700">{label}</span>
+                      <span className="text-sm font-bold text-violet-700">{(currentAceReport.habits_traits || {})[key] || '-'}</span>
+                    </div>
+                  ))}
+                </div>
+              ))}
             </div>
           )}
 

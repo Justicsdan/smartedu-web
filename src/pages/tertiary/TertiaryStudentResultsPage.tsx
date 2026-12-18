@@ -2,13 +2,14 @@ import { useState, useEffect, useCallback } from 'react'
 import { dbProxy } from '../../lib/dbProxy'
 import { useAuth } from '../../contexts/AuthContext'
 import { getClassOfDegree, computeIjmbSubjectPoints } from '../../utils/tertiaryGrading'
+import { printTertiaryResultSlip } from '../../lib/printTertiaryResultSlip'
 import type { ProgrammeType } from '../../utils/tertiaryGrading'
-import { Award, BookOpen, TrendingUp, AlertCircle, FileText } from 'lucide-react'
+import { Award, BookOpen, TrendingUp, AlertCircle, FileText, Printer } from 'lucide-react'
 
 export default function TertiaryStudentResultsPage() {
   const { user } = useAuth() as { user: any }
   const studentId: string = user?.id || user?.student_id || user?.studentId || ''
-  const schoolId: string = user?.school_id || user?.schoolId || ''
+  const schoolId: string = user?.school_id || user?.schoolId || (user?.role === 'school_admin' ? user?.id : '') || ''
   const displayName = [user?.first_name, user?.last_name].filter(Boolean).join(' ').trim() || 'Student'
 
   const [loading, setLoading] = useState(true)
@@ -17,8 +18,12 @@ export default function TertiaryStudentResultsPage() {
   const [courses, setCourses] = useState<any[]>([])
   const [semesters, setSemesters] = useState<any[]>([])
   const [profile, setProfile] = useState<any>(null)
+  const [faculties, setFaculties] = useState<any[]>([])
+  const [departments, setDepartments] = useState<any[]>([])
   const [institutionType, setInstitutionType] = useState<string | null>(null)
-  const [instSettings, setInstSettings] = useState<{ program_type?: string; grading_scale?: string } | null>(null)
+  const [schoolInfo, setSchoolInfo] = useState<{ name?: string; school_type?: string; logo_url?: string | null } | null>(null)
+  const [instSettings, setInstSettings] = useState<any>(null)
+  const [passportUrl, setPassportUrl] = useState<string | null>(null)
 
   const load = useCallback(async () => {
     if (!studentId || !schoolId) {
@@ -33,20 +38,28 @@ export default function TertiaryStudentResultsPage() {
         dbProxy.from('uni_courses').select('*').eq('school_id', schoolId),
         dbProxy.from('uni_semesters').select('*').eq('school_id', schoolId),
         dbProxy.from('uni_profiles').select('*').eq('student_id', studentId),
-        dbProxy.from('schools').select('school_type').eq('id', schoolId),
-        dbProxy.from('higher_institution_settings').select('program_type, grading_scale').eq('school_id', schoolId),
+        dbProxy.from('schools').select('name, school_type, logo_url').eq('id', schoolId),
+        dbProxy.from('students').select('passport_url').eq('id', studentId),
+        dbProxy.from('higher_institution_settings').select('*').eq('school_id', schoolId),
+        dbProxy.from('uni_faculties').select('*').eq('school_id', schoolId),
+        dbProxy.from('uni_departments').select('*').eq('school_id', schoolId),
       ])
-      for (const res of responses) { if (res.error) throw res.error }
+      for (let i = 0; i < 7; i++) { if (responses[i]?.error) throw responses[i].error }
       setResults(responses[0].data || [])
       setCourses(responses[1].data || [])
       setSemesters(responses[2].data || [])
       setProfile((responses[3].data && responses[3].data[0]) || null)
       if (responses[4].data && responses[4].data[0]) {
+        setSchoolInfo(responses[4].data[0])
         setInstitutionType(responses[4].data[0].school_type || 'university')
       }
-      if (responses[5]?.data && responses[5].data[0]) {
-        setInstSettings(responses[5].data[0])
+      const studentRows = responses[5]?.data || []
+      setPassportUrl(studentRows[0]?.passport_url || null)
+      if (responses[6]?.data && responses[6].data[0]) {
+        setInstSettings(responses[6].data[0])
       }
+      setFaculties(responses[7]?.data || [])
+      setDepartments(responses[8]?.data || [])
     } catch (e: any) {
       setError(e?.message || 'Failed to load results')
     } finally {
@@ -60,6 +73,35 @@ export default function TertiaryStudentResultsPage() {
     profile?.programme_type === 'ijmb' || user?.programme_type === 'ijmb' || institutionType === 'ijmb' || instSettings?.program_type === 'ijmb' || instSettings?.grading_scale === 'ijmb_points'
       ? 'ijmb'
       : 'degree'
+
+  const resolvedFacultyName = (() => {
+    if (profile?.faculty) return profile.faculty
+    if (profile?.faculty_name) return profile.faculty_name
+    if (profile?.faculty_id && faculties.length) {
+      const f = faculties.find((x: any) => x.id === profile.faculty_id)
+      if (f) return f.name || f.faculty_name || f.title
+    }
+    if (profile?.department_id && departments.length) {
+      const d = departments.find((x: any) => x.id === profile.department_id)
+      if (d) {
+        if (d.faculty_name) return d.faculty_name
+        if (d.faculty_id && faculties.length) {
+          const f = faculties.find((x: any) => x.id === d.faculty_id)
+          if (f) return f.name || f.faculty_name
+        }
+      }
+    }
+    if (profile?.department && departments.length) {
+      const d = departments.find((x: any) => x.name === profile.department || x.department_name === profile.department)
+      if (d?.faculty_id && faculties.length) {
+        const f = faculties.find((x: any) => x.id === d.faculty_id)
+        if (f) return f.name || f.faculty_name
+      }
+    }
+    return profile?.faculty || null
+  })()
+
+  const resolvedDeptName = profile?.department || profile?.department_name || null
 
   const report = (() => {
     const courseById: Record<string, any> = {}
@@ -149,7 +191,9 @@ export default function TertiaryStudentResultsPage() {
 
       return {
         key,
-        name: sem?.name || 'Semester',
+        name: sem?.name || sem?.semester_name || 'Semester',
+        academic_session: sem?.academic_session || sem?.session_name || sem?.name || null,
+        session_year: sem?.session_year || sem?.academic_year || null,
         created: sem ? String(sem.created_at) : '',
         units,
         qp,
@@ -164,6 +208,7 @@ export default function TertiaryStudentResultsPage() {
     return {
       blocks,
       totalUnits,
+      totalQP,
       totalIjmbPoints,
       cgpa: totalUnits > 0 ? totalQP / totalUnits : 0,
       passed,
@@ -172,9 +217,33 @@ export default function TertiaryStudentResultsPage() {
     }
   })()
 
+  // Auto session detection from latest block with results
+  const autoSessionName = (() => {
+    if (report.blocks.length > 0) {
+      // latest block = first after sort by created desc
+      const latest = report.blocks[0]
+      if (latest.academic_session) return latest.academic_session
+      if (latest.session_year) return String(latest.session_year)
+      // fallback to all unique sessions from blocks
+      const allSessions = Array.from(new Set(report.blocks.map((b: any) => b.academic_session).filter(Boolean)))
+      if (allSessions.length === 1) return allSessions[0]
+      if (allSessions.length > 1) return allSessions.join(', ')
+    }
+    if (instSettings?.session_name) return instSettings.session_name
+    if (instSettings?.academic_session) return instSettings.academic_session
+    if (semesters.length > 0) {
+      const withSession = semesters.filter((s: any) => s.academic_session || s.session_name)
+      if (withSession.length > 0) {
+        const latestSem = [...withSession].sort((a: any, b: any) => String(b.created_at).localeCompare(String(a.created_at)))[0]
+        return latestSem.academic_session || latestSem.session_name
+      }
+    }
+    return null
+  })()
+
   if (loading) {
     return (
-      <div className="flex items-center justify-center min-h-[60vh]">
+      <div className="flex items-center justify-center min-h-">
         <div className="flex flex-col items-center gap-3">
           <div className="w-12 h-12 border-4 border-violet-500 border-t-transparent rounded-full animate-spin" />
           <span className="text-sm font-semibold text-slate-700">Loading your results...</span>
@@ -208,14 +277,44 @@ export default function TertiaryStudentResultsPage() {
 
   return (
     <div className="px-4 sm:px-6 py-6 max-w-5xl mx-auto space-y-5">
-      <div>
-        <h1 className="text-2xl font-bold bg-gradient-to-r from-violet-700 to-purple-600 bg-clip-text text-transparent">My Results</h1>
-        <p className="text-sm text-slate-500 mt-1">
-          {displayName}
-          {profile?.matric_number ? ' | ' + profile.matric_number : ''}
-          {profile?.department ? ' | ' + profile.department : ''}
-          {profile?.current_level ? ' | ' + profile.current_level + ' Level' : ''}
-        </p>
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <h1 className="text-2xl font-bold bg-gradient-to-r from-violet-700 to-purple-600 bg-clip-text text-transparent">My Results</h1>
+          <p className="text-sm text-slate-500 mt-1">
+            {displayName}
+            {profile?.matric_number ? ' | ' + profile.matric_number : ''}
+            {resolvedFacultyName ? ' | ' + resolvedFacultyName : ''}
+            {resolvedDeptName ? ' | ' + resolvedDeptName : ''}
+            {profile?.current_level ? ' | ' + profile.current_level + ' Level' : ''}
+            {autoSessionName ? ' | ' + autoSessionName : ''}
+          </p>
+        </div>
+        <button
+          type="button"
+          onClick={() => printTertiaryResultSlip({
+            logoUrl: schoolInfo?.logo_url || null,
+            passportUrl: passportUrl,
+            institutionName: schoolInfo?.name || instSettings?.institution_name || instSettings?.school_name || profile?.institution_name || profile?.school_name || user?.school_name || 'Tertiary Institution',
+            institutionMotto: instSettings?.motto || instSettings?.institution_motto || null,
+            institutionAddress: instSettings?.address || instSettings?.institution_address || null,
+            institutionType: institutionType,
+            programmeType: studentDefaultProgramme,
+            studentName: displayName,
+            matricNumber: profile?.matric_number,
+            faculty: resolvedFacultyName,
+            department: resolvedDeptName,
+            level: profile?.current_level,
+            sessionName: autoSessionName,
+            totalUnits: report.totalUnits,
+            totalQP: report.totalQP,
+            totalIjmbPoints: report.totalIjmbPoints,
+            blocks: report.blocks,
+          })}
+          className="print:hidden inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-violet-700 text-white text-sm font-semibold hover:bg-violet-800 transition"
+        >
+          <Printer size={16} />
+          Download Result PDF
+        </button>
       </div>
 
       {error && (
@@ -234,7 +333,7 @@ export default function TertiaryStudentResultsPage() {
                 <Icon size={18} className="text-white" strokeWidth={2.2} />
               </div>
               <div className="text-2xl font-bold text-slate-900 tracking-tight">{c.value}</div>
-              <div className="text-[10px] uppercase tracking-wider font-semibold text-slate-500 mt-0.5">{c.label}</div>
+              <div className="text- uppercase tracking-wider font-semibold text-slate-500 mt-0.5">{c.label}</div>
               <div className="text-xs text-slate-500 mt-0.5">{c.sub}</div>
             </div>
           )
@@ -254,7 +353,10 @@ export default function TertiaryStudentResultsPage() {
           return (
             <div key={b.key} className="bg-white rounded-2xl border border-slate-200 shadow-lg shadow-slate-200/40 overflow-hidden">
               <div className="flex flex-wrap items-center justify-between gap-2 px-5 py-3 bg-violet-50/60 border-b border-violet-100">
-                <h3 className="font-bold text-slate-900">{b.name}</h3>
+                <div>
+                  <h3 className="font-bold text-slate-900">{b.name}</h3>
+                  {b.academic_session && <p className="text-xs text-slate-500">{b.academic_session}</p>}
+                </div>
                 {b.isIjmb ? (
                   <div className="text-sm font-semibold text-amber-800">
                     IJMB Points {b.ijmbPoints} <span className="text-slate-500 font-normal">| {b.rows.length} subject(s)</span>
@@ -343,7 +445,7 @@ export default function TertiaryStudentResultsPage() {
           {report.missing} result(s) refer to a course that no longer exists and are not counted in your GPA.
         </p>
       )}
-      <p className="text-xs text-slate-400">Only results released by your institution are shown.</p>
+      <p className="text-xs text-slate-400">Only results released by your institution are shown. Session auto-tracked from latest semester.</p>
     </div>
   )
 }

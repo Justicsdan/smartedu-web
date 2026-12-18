@@ -220,6 +220,7 @@ function parsePastedQuestions(text: string): Array<Record<string, any>> {
 export default function CbtPage() {
   const { user } = useAuth()
   const schoolId = user?.id || ''
+  const [schoolInfo, setSchoolInfo] = useState<any>(null)
 
   const [loading, setLoading] = useState(true)
   const [saving, setSaving] = useState(false)
@@ -264,38 +265,63 @@ export default function CbtPage() {
     if (!schoolId) return
     ;(async () => {
       setLoading(true)
+      const errors: string[] = []
+      
+      // Fetch exams (independent)
+      let examsData: any[] = []
       try {
-        const [exRes, cRes, subRes] = await Promise.all([
-          dbProxy.from('cbt_exams')
-            .select('*')
-            .eq('school_id', schoolId)
-            .order('created_at', { ascending: false }),
-          dbProxy.from('classes').select('id, name, tier').eq('school_id', schoolId).order('name'),
-          dbProxy.from('subjects').select('id, name, code').eq('school_id', schoolId).order('name'),
-        ])
-        setExams((exRes.data || []) as Exam[])
+        const exRes = await dbProxy.from('cbt_exams').select('*').eq('school_id', schoolId).order('created_at', { ascending: false })
+        if (exRes.error) throw exRes.error
+        examsData = exRes.data || []
+      } catch (e: any) {
+        errors.push(`Exams: ${e.message}`)
+      }
+      setExams(examsData as Exam[])
+      
+      // Fetch classes (independent)
+      try {
+        const cRes = await dbProxy.from('classes').select('id, name, tier').eq('school_id', schoolId).order('name')
+        if (cRes.error) throw cRes.error
         setClasses(cRes.data || [])
+      } catch (e: any) {
+        errors.push(`Classes: ${e.message}`)
+        setClasses([])
+      }
+      
+      // Fetch subjects (independent)
+      try {
+        const [subRes, schRes] = await Promise.all([
+        dbProxy.from('subjects').select('id, name, code').eq('school_id', schoolId).order('name'),
+        dbProxy.from('schools').select('id, name, logo_url, address, motto').eq('id', schoolId).maybeSingle()
+      ])
+      if (schRes?.data) setSchoolInfo(schRes.data)
+        if (subRes.error) throw subRes.error
         setSubjects(subRes.data || [])
-
-        // Load attempt counts
-        if ((exRes.data || []).length > 0) {
-          const examIds = (exRes.data || []).map(e => e.id)
-          const { data: attRows } = await dbProxy
-            .from('cbt_attempts')
-            .select('exam_id')
-            .in('exam_id', examIds)
+      } catch (e: any) {
+        errors.push(`Subjects: ${e.message}`)
+        setSubjects([])
+      }
+      
+      // Fetch attempt counts (depends on exams)
+      if (examsData.length > 0) {
+        try {
+          const examIds = examsData.map(e => e.id)
+          const { data: attRows } = await dbProxy.from('cbt_attempts').select('exam_id').in('exam_id', examIds)
           const counts: Record<string, number> = {}
           for (const r of (attRows || [])) {
             const id = r.exam_id as string
             counts[id] = (counts[id] || 0) + 1
           }
           setAttemptCounts(counts)
+        } catch (e: any) {
+          errors.push(`Attempts: ${e.message}`)
         }
-      } catch (e: any) {
-        setError(e.message || 'Failed to load')
-      } finally {
-        setLoading(false)
       }
+      
+      if (errors.length > 0) {
+        setError(errors.join('; '))
+      }
+      setLoading(false)
     })()
   }, [schoolId])
 
@@ -416,12 +442,13 @@ export default function CbtPage() {
       const { data: qs } = await dbProxy.from('cbt_questions')
         .select('*').eq('exam_id', examId).order('question_order', { ascending: true })
       setDetailQuestions((qs || []) as Question[])
-      const { data: ans } = await dbProxy.from('cbt_answers')
-        .select('question_id, selected_option')
-        .eq('attempt_id', attempt.id)
+      // Answers are stored in attempt.answers (JSONB column: { questionId: 'a' | 'photosynthesis' })
       const amap: Record<string, string> = {}
-      for (const r of (ans || [])) {
-        amap[r.question_id] = r.selected_option
+      const attemptAnswers = (attempt as any).answers
+      if (attemptAnswers && typeof attemptAnswers === 'object') {
+        for (const [qid, ans] of Object.entries(attemptAnswers)) {
+          amap[qid] = String(ans)
+        }
       }
       setDetailAnswers(amap)
     } catch (e: any) {
@@ -438,7 +465,7 @@ export default function CbtPage() {
     const exam = exams.find(e => e.id === attempt.exam_id)
     const win = window.open('', '_blank')
     if (!win) { setError('Pop-up blocked. Allow pop-ups to export PDF.'); return }
-    const html = '<!html><head><title>' + name + ' - CBT Result</title><style>body{font-family:Arial,sans-serif;padding:40px;color:#1e293b}h1{color:#0e7490;border-bottom:2px solid #0e7490;padding-bottom:8px}table{width:100%;border-collapse:collapse;margin-top:16px}th,td{padding:8px 12px;border:1px solid #e2e8f0;text-align:left;font-size:13px}th{background:#f1f5f9}.pass{color:#16a34a;font-weight:bold}.fail{color:#dc2626;font-weight:bold}@media print{body{padding:20px}}</style></head><body><h1>CBT Result - ' + (exam ? exam.title : 'Exam') + '</h1><table><tr><th>Student</th><td>' + name + '</td></tr><tr><th>Admission No</th><td>' + admission + '</td></tr><tr><th>Attempt</th><td>#' + attempt.attempt_number + '</td></tr><tr><th>Score</th><td><b>' + attempt.score + ' / ' + attempt.total_marks + '</b></td></tr><tr><th>Percentage</th><td>' + (attempt.total_marks > 0 ? Math.round((attempt.score / attempt.total_marks) * 100) : 0) + '%</td></tr><tr><th>Status</th><td class="' + (attempt.is_submitted ? 'pass' : 'fail') + '">' + (attempt.is_submitted ? 'Submitted' : 'In Progress') + '</td></tr><tr><th>Started</th><td>' + (attempt.time_started ? new Date(attempt.time_started).toLocaleString() : '-') + '</td></tr><tr><th>Submitted</th><td>' + (attempt.time_submitted ? new Date(attempt.time_submitted).toLocaleString() : '-') + '</td></tr></table><p style="margin-top:24px;font-size:11px;color:#64748b">Generated by SmartEdu on ' + new Date().toLocaleString() + '</p></body></html>'
+    const html = '<!html><head><title>' + name + ' - CBT Result</title><style>body{font-family:Arial,sans-serif;padding:40px;color:#1e293b}h1{color:#0e7490;border-bottom:2px solid #0e7490;padding-bottom:8px}table{width:100%;border-collapse:collapse;margin-top:16px}th,td{padding:8px 12px;border:1px solid #e2e8f0;text-align:left;font-size:13px}th{background:#f1f5f9}.pass{color:#16a34a;font-weight:bold}.fail{color:#dc2626;font-weight:bold}@media print{body{padding:20px}}</style></head><body><h1>CBT Result - ' + (exam ? exam.title : 'Exam') + '</h1><table><tr><th>Student</th><td>' + name + '</td></tr><tr><th>Admission No</th><td>' + admission + '</td></tr><tr><th>Attempt</th><td>#' + attempt.attempt_number + '</td></tr><tr><th>Score</th><td><b>' + attempt.score + ' / ' + attempt.total_marks + '</b></td></tr><tr><th>Percentage</th><td>' + (attempt.total_marks > 0 ? Math.round((attempt.score / attempt.total_marks) * 100) : 0) + '%</td></tr><tr><th>Status</th><td class="' + (attempt.is_submitted ? 'pass' : 'fail') + '">' + (attempt.is_submitted ? 'Submitted' : 'In Progress') + '</td></tr><tr><th>Started</th><td>' + (attempt.time_started ? new Date(attempt.time_started).toLocaleString() : '-') + '</td></tr><tr><th>Submitted</th><td>' + (attempt.time_submitted ? new Date(attempt.time_submitted).toLocaleString() : '-') + '</td></tr></table><p style="margin-top:24px;font-size:11px;color:#64748b">Generated by ' + (schoolInfo?.name || user?.name || user?.school_name || 'School') + ' on ' + new Date().toLocaleString() + '</p></body></html>'
     win.document.write(html)
     win.document.close()
     setTimeout(() => { win.print() }, 300)

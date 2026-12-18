@@ -4,32 +4,46 @@ import { useAuth } from '../contexts/AuthContext'
 import { dbProxy } from '../lib/dbProxy'
 import {
   LayoutDashboard, BookOpen, Users, ClipboardList,
-  FileText, Settings, LogOut, GraduationCap, Menu,
-  Video, Megaphone, Wallet, ClipboardCheck,
-} from 'lucide-react'
+  FileText, FileSpreadsheet, Settings, LogOut, GraduationCap, Menu,
+  Video, Megaphone, ClipboardCheck, CreditCard } from 'lucide-react'
 
-interface NavItem { label: string; icon: any; path: string }
+interface NavItem { label: string; icon: any; path: string; heading?: string }
 
 const ADMIN_NAV: NavItem[] = [
   { label: 'Dashboard', icon: LayoutDashboard, path: '/dashboard/tertiary/admin' },
-  { label: 'Programmes', icon: GraduationCap, path: '/dashboard/tertiary/admin/programmes' },
+  { label: 'Institution setup', heading: 'Institution setup', icon: LayoutDashboard, path: '#institution-setup' },
+  { label: 'Departments', icon: ClipboardList, path: '/dashboard/tertiary/admin/departments' },
+  { label: 'Programmes', icon: ClipboardCheck, path: '/dashboard/tertiary/admin/programmes' },
   { label: 'Courses', icon: BookOpen, path: '/dashboard/tertiary/admin/courses' },
+  { label: 'People', heading: 'People', icon: LayoutDashboard, path: '#people' },
   { label: 'Students', icon: Users, path: '/dashboard/tertiary/admin/students' },
+  { label: 'Lecturers', icon: GraduationCap, path: '/dashboard/tertiary/admin/teachers' },
+  { label: 'Academics', heading: 'Academics', icon: LayoutDashboard, path: '#academics' },
   { label: 'Enrollments', icon: ClipboardList, path: '/dashboard/tertiary/admin/enrollments' },
-  { label: 'Results', icon: FileText, path: '/dashboard/tertiary/admin/results' },
-  { label: 'Publish Results', icon: FileText, path: '/dashboard/tertiary/admin/publish' },
+  { label: 'Enter Results', icon: FileText, path: '/dashboard/tertiary/admin/results' },
+  { label: 'Publish Results', icon: ClipboardCheck, path: '/dashboard/tertiary/admin/publish' },
+  { label: 'Broadsheet', icon: FileSpreadsheet, path: '/dashboard/tertiary/admin/broadsheet' },
+  { label: 'Exams', icon: FileText, path: '/dashboard/tertiary/admin/exams' },
+  { label: 'Teaching', heading: 'Teaching', icon: LayoutDashboard, path: '#teaching' },
   { label: 'Live Lectures', icon: Video, path: '/dashboard/tertiary/admin/live-lectures' },
   { label: 'Announcements', icon: Megaphone, path: '/dashboard/tertiary/admin/announcements' },
-  { label: 'Exams', icon: FileText, path: '/dashboard/tertiary/admin/exams' },
-  { label: 'Fees', icon: Wallet, path: '/dashboard/tertiary/admin/fees' },
   { label: 'Lecture Plans', icon: ClipboardCheck, path: '/dashboard/tertiary/admin/lesson-plans' },
+  { label: 'Finance', heading: 'Finance', icon: LayoutDashboard, path: '#finance' },
+  { label: 'Fees & Payments', icon: CreditCard, path: '/dashboard/tertiary/admin/fees' },
+  { label: 'System', heading: 'System', icon: LayoutDashboard, path: '#system' },
   { label: 'Settings', icon: Settings, path: '/dashboard/tertiary/admin/settings' },
 ]
 
 const STUDENT_NAV: NavItem[] = [
   { label: 'Dashboard', icon: LayoutDashboard, path: '/dashboard/tertiary/student' },
   { label: 'My Results', icon: FileText, path: '/dashboard/tertiary/student/results' },
+  { label: 'Tuition Fees', icon: FileText, path: '/dashboard/tertiary/student/tuition' },
   { label: 'Course Registration', icon: ClipboardList, path: '/dashboard/tertiary/student/registration' },
+  { label: 'Live Lectures', icon: Video, path: '/dashboard/tertiary/student/live-lectures' },
+  { label: 'CBT Exams', icon: ClipboardList, path: '/dashboard/tertiary/student/cbt' },
+  { label: 'Assignments', icon: ClipboardList, path: '/dashboard/tertiary/student/assignments' },
+  { label: 'Announcements', icon: Megaphone, path: '/dashboard/tertiary/student/announcements' },
+  { label: 'Complaints', icon: Megaphone, path: '/dashboard/tertiary/student/complaints' },
   { label: 'Profile', icon: Users, path: '/dashboard/tertiary/student/profile' },
 ]
 
@@ -83,7 +97,7 @@ export default function TertiaryLayout() {
   }
 
   const SidebarContent = (
-    <div className="flex flex-col h-full">
+    <div className="flex flex-col h-full min-h-0">
       <div className="px-5 py-5 border-b border-violet-100">
         <div className="flex items-center gap-2.5">
           <div className="w-9 h-9 rounded-xl bg-gradient-to-br from-violet-600 to-purple-600 flex items-center justify-center shadow-lg shadow-violet-500/30 shrink-0">
@@ -100,11 +114,16 @@ export default function TertiaryLayout() {
         </div>
       </div>
       <nav className="flex-1 px-3 py-4 space-y-1 overflow-y-auto">
-        {nav.map((item) => {
+        {nav.map((item, idx) => {
+          if (item.heading) {
+            return (
+              <div key={`${item.path}-${item.label}`} className="px-3 pt-4 pb-1 text-[10px] font-bold uppercase tracking-wider text-slate-400">{item.heading}</div>
+            )
+          }
           const Icon = item.icon
           const active = location.pathname === item.path
           return (
-            <Link key={item.path} to={item.path}
+            <Link key={`${item.path}-${item.label}`} to={item.path}
               onClick={() => setMobileOpen(false)}
               className={`flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-semibold transition-all ${
                 active
@@ -129,14 +148,14 @@ export default function TertiaryLayout() {
 
   return (
     <div className="min-h-screen bg-slate-50 flex">
-      <aside className="hidden md:flex w-64 bg-white border-r border-slate-200 flex-col">
+      <aside className="hidden md:flex w-64 h-screen sticky top-0 bg-white border-r border-slate-200 flex-col min-h-0">
         {SidebarContent}
       </aside>
 
       {mobileOpen && (
         <div className="md:hidden fixed inset-0 z-50 flex">
           <div className="absolute inset-0 bg-slate-900/50" onClick={() => setMobileOpen(false)} />
-          <aside className="relative w-64 bg-white flex flex-col">
+          <aside className="relative w-64 h-full bg-white flex flex-col min-h-0">
             {SidebarContent}
           </aside>
         </div>

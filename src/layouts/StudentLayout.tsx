@@ -28,6 +28,8 @@ export default function StudentLayout() {
   const [selectedIdx, setSelectedIdx] = useState(0)
   const [isAceMode, setIsAceMode] = useState(false)
   const [sessionName, setSessionName] = useState('')
+  const [activeSessionName, setActiveSessionName] = useState("")
+  const [activeTermName, setActiveTermName] = useState("")
   const [termName, setTermName] = useState('')
 
   const user = JSON.parse(localStorage.getItem('smartedu_user') || '{}')
@@ -62,12 +64,12 @@ export default function StudentLayout() {
         // Load curriculum_mode + active session/term
         const [settingsRes, sessRes, termRes] = await Promise.all([
           dbProxy.from('school_settings').select('curriculum_mode').eq('school_id', schoolId).maybeSingle(),
-          dbProxy.from('academic_sessions').select('id, name').eq('school_id', schoolId).eq('is_current', true).maybeSingle(),
-          dbProxy.from('terms').select('id, name').eq('school_id', schoolId).eq('is_current', true).maybeSingle(),
+          dbProxy.from('academic_sessions').select('id, name').eq('school_id', schoolId).eq('is_current', true).limit(1),
+          dbProxy.from('terms').select('id, name').eq('school_id', schoolId).eq('is_current', true).limit(1),
         ])
         if (settingsRes.data) setIsAceMode((settingsRes.data.curriculum_mode || '').toLowerCase() === 'ace')
-        if (sessRes.data) setSessionName(sessRes.data.name || '')
-        if (termRes.data) setTermName(termRes.data.name || '')
+        const sn = Array.isArray(sessRes?.data) ? sessRes.data[0]?.name : sessRes?.data?.name; if (sn) { setSessionName(sn); setActiveSessionName(sn); }
+        const tn = Array.isArray(termRes?.data) ? termRes.data[0]?.name : termRes?.data?.name; if (tn) { setTermName(tn); setActiveTermName(tn); }
       } catch (e) {
         console.error('Failed to load student context:', e)
       }
@@ -179,14 +181,6 @@ export default function StudentLayout() {
           {termName && (
             <div className="hidden md:block px-3 py-1.5 rounded-lg bg-[#2E7D32]/10">
               <span className="text-[12px] font-medium text-[#2E7D32]">{termName}</span>
-            </div>
-          )}
-
-          {passportUrl ? (
-            <div className="w-16 h-16 rounded-xl bg-white p-1 shadow-md ring-1 ring-slate-200"><img src={passportUrl} alt="" className="w-full h-full rounded-lg object-cover" /></div>
-          ) : (
-            <div className="w-10 h-10 rounded-full bg-[#2E7D32]/10 flex items-center justify-center">
-              <span className="text-[14px] font-bold text-[#2E7D32]">{initials}</span>
             </div>
           )}
 

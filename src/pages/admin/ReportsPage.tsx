@@ -95,15 +95,16 @@ export default function ReportsPage() {
     try {
       const [classesRes, sessRes, settingsRes, subjectsRes] = await Promise.all([
         dbProxy.from('classes').select('id, name, section, tier').eq('school_id', schoolId).order('name').get(),
-        dbProxy.from('academic_sessions').select('id, name').eq('school_id', schoolId).eq('is_current', true).maybeSingle(),
+        dbProxy.from('academic_sessions').select('id, name').eq('school_id', schoolId).eq('is_current', true).limit(1),
         dbProxy.from('school_settings').select('*').eq('school_id', schoolId).maybeSingle(),
         dbProxy.from('subjects').select('id, name, code').eq('school_id', schoolId).order('name').get(),
       ])
       setClasses(classesRes.data || [])
       setSubjects(subjectsRes.data || [])
-      if (sessRes.data) {
-        setSessionId(sessRes.data.id)
-        const termsRes = await dbProxy.from('terms').select('id, name').eq('school_id', schoolId).eq('session_id', sessRes.data.id).order('name').get()
+      const sRow = Array.isArray(sessRes.data) ? sessRes.data[0] : sessRes.data
+      if (sRow?.id) {
+        setSessionId(sRow.id)
+        const termsRes = await dbProxy.from('terms').select('id, name').eq('school_id', schoolId).eq('session_id', sRow.id).order('name').get()
         setTerms(termsRes.data || [])
         if (termsRes.data && termsRes.data.length > 0) setSelectedTermId(termsRes.data[0].id)
       }
@@ -389,8 +390,8 @@ export default function ReportsPage() {
 
   const downloadPdfReport = () => {
     const user = JSON.parse(localStorage.getItem('smartedu_user') || '{}')
-    const schoolName = user.name || user.school_name || 'School'
-    const schoolLogo = user.logo_url || ''
+    const schoolName = (settings && (settings.school_name || settings.name)) || user.name || user.school_name || 'School'
+    const schoolLogo = (settings && settings.logo_url) || user.logo_url || ''
     const sessionName = user.current_session_name || ''
     const termName = terms.find(t => t.id === selectedTermId)?.name || ''
     const className = classes.find(c => c.id === selectedClassId)?.name || ''
@@ -500,12 +501,12 @@ export default function ReportsPage() {
       '</style></head><body>' +
       '<div class="header">' +
         (schoolLogo ? '<img src="' + schoolLogo + '" onerror="this.style.display=\'none\'">' : '') +
-        '<div><h1>' + schoolName + '</h1><p>SmartEdu Report — Generated ' + new Date().toLocaleString() + '</p></div>' +
+        '<div><h1>' + schoolName + '</h1><p>' + schoolName + ' Report — Generated ' + new Date().toLocaleString() + '</p></div>' +
       '</div>' +
       '<div class="title"><h2>' + selectedReport.toUpperCase() + '</h2></div>' +
       (filters.length > 0 ? '<div class="filters">' + filters.join('  |  ') + '</div>' : '') +
       summaryHtml + tableHtml +
-      '<div class="footer"><span>Generated: ' + new Date().toLocaleString() + '</span><span>SmartEdu Reports</span></div>' +
+      '<div class="footer"><span>Generated: ' + new Date().toLocaleString() + '</span><span>' + schoolName + ' Reports</span></div>' +
       '</body></html>'
     
     const printWindow = window.open('', '_blank', 'width=1000,height=800')
