@@ -489,7 +489,7 @@ function AddTeacherModal({ classes, schoolId, onClose, onSaved }: { classes: Sch
         const SUPABASE_URL = (import.meta as any).env.VITE_SUPABASE_URL
         const ANON_KEY = (import.meta as any).env.VITE_SUPABASE_ANON_KEY
         const uploadUrl = SUPABASE_URL + '/storage/v1/object/passports/' + storagePath
-        const res = await fetch(uploadUrl, { method: 'POST', headers: { apikey: ANON_KEY, 'Content-Type': 'image/' + mime, 'x-upsert': 'true' }, body: file })
+        const res = await fetch(uploadUrl, { method: 'POST', headers: { apikey: ANON_KEY, Authorization: 'Bearer ' + ANON_KEY, 'Content-Type': 'image/' + mime, 'x-upsert': 'true' }, body: file })
         if (!res.ok) throw new Error('Upload failed (' + res.status + ')')
         setPassportUrl(SUPABASE_URL + '/storage/v1/object/public/passports/' + storagePath)
       } catch (e: any) { setError('Upload failed: ' + e.message) } finally { setUploading(false) }

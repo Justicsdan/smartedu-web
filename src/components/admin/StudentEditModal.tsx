@@ -94,7 +94,7 @@ export default function StudentEditModal({
         const uploadUrl = SUPABASE_URL + '/storage/v1/object/passports/' + storagePath
         const res = await fetch(uploadUrl, {
           method: 'POST',
-          headers: { apikey: ANON_KEY, 'Content-Type': 'image/' + mime, 'x-upsert': 'true' },
+          headers: { apikey: ANON_KEY, Authorization: 'Bearer ' + ANON_KEY, 'Content-Type': 'image/' + mime, 'x-upsert': 'true' },
           body: file,
         })
         if (!res.ok) {

@@ -128,7 +128,7 @@ export default function AddStudentModal({
         const res = await fetch(uploadUrl, {
           method: 'POST',
           headers: {
-            apikey: ANON_KEY,
+            apikey: ANON_KEY, Authorization: 'Bearer ' + ANON_KEY,
             'Content-Type': 'image/' + mime,
             'x-upsert': 'true',
           },

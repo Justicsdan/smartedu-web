@@ -10,7 +10,7 @@ export async function uploadToBucket(bucket: string, storagePath: string, file: 
   const res = await fetch(apiConfig.storageUploadUrl(bucket, storagePath), {
     method: 'POST',
     headers: {
-      apikey: apiConfig.anonKey,
+      apikey: apiConfig.anonKey, Authorization: 'Bearer ' + apiConfig.anonKey,
       'Content-Type': contentType,
       'x-upsert': 'true',
     },
