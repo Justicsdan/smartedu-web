@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { ArrowLeft, Eye, EyeOff, Shield, Lock, Loader2, AlertCircle, Sparkles } from 'lucide-react'
 import { useAuth } from '../contexts/AuthContext'
+import { apiConfig } from '../lib/apiConfig'
 
 export default function SuperAdminLoginPage() {
   const navigate = useNavigate()
@@ -20,13 +21,13 @@ export default function SuperAdminLoginPage() {
 
     try {
       const response = await fetch(
-        'https://tcjsmkhmfjigutfhjtem.supabase.co/functions/v1/auth',
+        apiConfig.authUrl,
         {
           method: 'POST',
           headers: {
             'Content-Type': 'application/json',
-            'apikey': 'sb_publishable_zWDvjhEldcV8eutnlRypGA_LGpOUhkg',
-            'Authorization': 'Bearer sb_publishable_zWDvjhEldcV8eutnlRypGA_LGpOUhkg',
+            'apikey': apiConfig.anonKey,
+            'Authorization': 'Bearer ' + apiConfig.anonKey,
           },
           body: JSON.stringify({
             username,

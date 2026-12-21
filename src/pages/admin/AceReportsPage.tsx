@@ -70,7 +70,28 @@ const HABIT_GROUPS: { title: string; items: [string, string][] }[] = [
   ]},
 ]
 
-const ALPHABET_LESSONS: [string, string][] = [
+const RR_LESSONS: [string, string][] = [
+  ['antelope', 'Antelope'], ['mule', 'Mule'], ['sunfish', 'Sunfish'],
+  ['fox', 'Fox'], ['rabbit', 'Rabbit'], ['elephant', 'Elephant'],
+  ['buffalo', 'Buffalo'], ['nightingale', 'Nightingale'], ['goldfish', 'Goldfish'],
+  ['tiger', 'Tiger'], ['peacock', 'Peacock'], ['inchworm', 'Inchworm'],
+  ['duck', 'Duck'], ['hippopotamus', 'Hippopotamus'], ['ostrich', 'Ostrich'],
+  ['lizard', 'Lizard'], ['kangaroo', 'Kangaroo'], ['cockatoo', 'Cockatoo'],
+  ['jaguar', 'Jaguar'], ['walrus', 'Walrus'], ['umbrella_bird', 'Umbrella Bird'],
+  ['vole', 'Vole'], ['quail', 'Quail'], ['ox', 'Ox'],
+  ['yak', 'Yak'], ['zebra', 'Zebra'], ['ape', 'Ape'],
+  ['emu', 'Emu'], ['gerbil', 'Gerbil'], ['ibex', 'Ibex'],
+  ['okapi', 'Okapi'], ['civet', 'Civet'], ['unicorn', 'Unicorn'],
+  ['butterfly', 'Butterfly'], ['armadillo', 'Armadillo'], ['review', 'Review'],
+]
+const RR_SKILLS: [string, string][] = [
+  ['sound_recognition', 'Sound Recognition'],
+  ['auditory_comprehension', 'Auditory Comprehension'],
+  ['oral_work', 'Oral Work'],
+  ['physical_development', 'Physical Development'],
+]
+
+const GRADE1_LESSONS: [string, string][] = [
   ['ape_antelope_armadillo', 'Ape, Antelope, Armadillo'],
   ['mule_sunfish_fox', 'Mule, Sunfish, Fox'],
   ['robin_emu_elephant', 'Robin, Emu, Elephant'],
@@ -84,7 +105,7 @@ const ALPHABET_LESSONS: [string, string][] = [
   ['quail_ox_butterfly', 'Quail, Ox, Butterfly'],
   ['yak_zebra', 'Yak, Zebra'],
 ]
-const ALPHABET_SKILLS: [string, string][] = [
+const GRADE1_SKILLS: [string, string][] = [
   ['letter_recognition', 'Letter Recognition'],
   ['sounding_of_letter', 'Sounding of Letter'],
   ['letter_formation', 'Letter Formation'],
@@ -215,12 +236,12 @@ export default function AceReportsPage() {
           <div className="flex items-center gap-2 mb-1.5">
             <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-violet-100 text-violet-700 text-[10px] font-bold uppercase tracking-wider">
               <span className="w-1.5 h-1.5 rounded-full bg-violet-500 animate-pulse"></span>
-              ACE Reports
+              ACE Progress Reports
             </span>
           </div>
-          <h1 className="text-2xl sm:text-3xl font-bold tracking-tight bg-gradient-to-r from-slate-900 via-slate-800 to-slate-700 bg-clip-text text-transparent">ACE Reports</h1>
+          <h1 className="text-2xl sm:text-3xl font-bold tracking-tight bg-gradient-to-r from-slate-900 via-slate-800 to-slate-700 bg-clip-text text-transparent">ACE Progress Reports</h1>
         </div>
-        <p className="text-sm text-slate-500 mt-1">Generate and publish ACE term reports with PACE summaries</p>
+        <p className="text-sm text-slate-500 mt-1">Generate and publish ACE progress reports with PACE summaries</p>
       </div>
 
       {error && (
@@ -316,7 +337,7 @@ export default function AceReportsPage() {
           paceTotal={paceTotals[editingStudent.id] || 0}
           paceHacs={paceHacs[editingStudent.id] ?? null}
           classAvgs={Object.values(paceAvgs).filter((v): v is number => v !== null)}
-          className={classes.find(c => c.id === classId)?.name || ''}
+          className={(() => { const c = classes.find(c => c.id === classId); return c ? c.name + (c.section ? ' ' + c.section : '') : '' })()}
           schoolId={schoolId}
           classId={classId}
           sessionId={sessionId}
@@ -367,6 +388,10 @@ function AceReportModal({ student, existingReport, paceCount, paceAvg, paceTotal
 
   const [habits, setHabits] = useState<Record<string, string>>(existingReport?.habits_traits || {})
   const [alpha, setAlpha] = useState<Record<string, string>>(existingReport?.alphabet_progress || {})
+  const isRR = className.toUpperCase().replace(/\s+/g, '').includes('RR')
+  const isGrade1 = className.includes('Grade 1')
+  const activeLessons = isRR ? RR_LESSONS : GRADE1_LESSONS
+  const activeSkills = isRR ? RR_SKILLS : GRADE1_SKILLS
 
   const updateField = (field: string, value: any) => {
     setForm(prev => ({ ...prev, [field]: value }))
@@ -517,10 +542,10 @@ function AceReportModal({ student, existingReport, paceCount, paceAvg, paceTotal
             <textarea value={form.reading_progress} onChange={e => updateField('reading_progress', e.target.value)} rows={2} className="w-full px-3 py-2 border border-slate-200 rounded-lg text-sm text-slate-900 focus:border-[#7C3AED] focus:ring-2 focus:ring-violet-100 outline-none transition resize-none" />
           </div>
 
-          {className === 'Grade 1' && (
+          {(isRR || isGrade1) && (
           <div className="border border-slate-200 rounded-xl p-3 space-y-3 bg-blue-50/50">
             <div>
-              <p className="text-sm font-bold text-slate-800">Alphabet Progress</p>
+              <p className="text-sm font-bold text-slate-800">{isRR ? 'Reading Progress' : 'Alphabet Progress'}</p>
               <p className="text-xs text-slate-500">E Excellent, G Good, S Satisfactory, N Needs Improvement</p>
             </div>
             <div className="overflow-x-auto">
@@ -528,14 +553,14 @@ function AceReportModal({ student, existingReport, paceCount, paceAvg, paceTotal
                 <thead>
                   <tr>
                     <th className="text-left p-1.5 text-slate-600">Lesson</th>
-                    {ALPHABET_SKILLS.map(([k, label]) => <th key={k} className="p-1.5 text-slate-600 font-medium">{label}</th>)}
+                    {activeSkills.map(([k, label]) => <th key={k} className="p-1.5 text-slate-600 font-medium">{label}</th>)}
                   </tr>
                 </thead>
                 <tbody>
-                  {ALPHABET_LESSONS.map(([lessonKey, lessonLabel]) => (
+                  {activeLessons.map(([lessonKey, lessonLabel]) => (
                     <tr key={lessonKey} className="border-t border-slate-100 bg-white">
                       <td className="p-1.5 font-medium text-slate-700">{lessonLabel}</td>
-                      {ALPHABET_SKILLS.map(([skillKey]) => {
+                      {activeSkills.map(([skillKey]) => {
                         const field = lessonKey + '__' + skillKey
                         return (
                           <td key={skillKey} className="p-1 text-center">

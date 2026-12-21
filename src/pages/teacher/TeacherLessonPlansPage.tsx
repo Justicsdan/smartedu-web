@@ -1,3 +1,4 @@
+import { apiConfig } from '../../lib/apiConfig'
 import { useState, useEffect, useCallback } from 'react'
 import { dbProxy } from '../../lib/dbProxy'
 import { useAuth } from '../../contexts/AuthContext'
@@ -73,7 +74,7 @@ export default function TeacherLessonPlansPage() {
       const path = `${schoolId}/${teacherId}/${Date.now()}.${ext}`
       const { data, error } = await uploadToStorage('lesson-plans', path, file)
       if (error) throw error
-      const url = `https://tcjsmkhmfjigutfhjtem.supabase.co/storage/v1/object/public/lesson-plans/${path}`
+      const url = apiConfig.storagePublicUrl('lesson-plans', path)
       setForm(f => ({ ...f, attachment_url: url }))
       setSuccess('File uploaded')
     } catch (e: any) {
@@ -382,13 +383,13 @@ export default function TeacherLessonPlansPage() {
 
 // Storage upload helper (uses Supabase JS client directly for storage)
 async function uploadToStorage(bucket: string, path: string, file: File) {
-  const supabaseUrl = 'https://tcjsmkhmfjigutfhjtem.supabase.co'
-  const anonKey = 'sb_publishable_zWDvjhEldcV8eutnlRypGA_LGpOUhkg'
+  const anonKey = apiConfig.anonKey
   const token = localStorage.getItem('smartedu_token') || ''
-  const res = await fetch(`${supabaseUrl}/storage/v1/object/${bucket}/${path}`, {
+  const res = await fetch(apiConfig.storageUploadUrl(bucket, path), {
     method: 'POST',
     headers: {
       'Authorization': `Bearer ${anonKey}`,
+      apikey: anonKey,
       'x-upsert': 'true',
       'x-auth-token': token,
       'Content-Type': file.type || 'application/octet-stream',

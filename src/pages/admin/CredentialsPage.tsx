@@ -24,8 +24,9 @@ interface Student {
   last_name: string
   middle_name: string | null
   admission_no: string
-  username: string | null
+  matric_number: string | null
   pin: string | null
+  password: string | null
   class_id: string | null
   is_active: boolean
   last_login: string | null
@@ -87,12 +88,27 @@ function makeUsername(item: any, isTeacher: boolean): string {
   return (item.admission_no || '').toString()
 }
 
-function copyToClipboard(text: string, label: string, onDone: (msg: string) => void) {
-  navigator.clipboard.writeText(text).then(() => {
+async function copyToClipboard(text: string, label: string, onDone: (msg: string) => void, onError?: (msg: string) => void) {
+  try {
+    if (navigator.clipboard && window.isSecureContext) {
+      await navigator.clipboard.writeText(text)
+    } else {
+      const area = document.createElement('textarea')
+      area.value = text
+      area.style.position = 'fixed'
+      area.style.opacity = '0'
+      document.body.appendChild(area)
+      area.focus()
+      area.select()
+      const ok = document.execCommand('copy')
+      document.body.removeChild(area)
+      if (!ok) throw new Error('Copy command failed')
+    }
     onDone(`${label} copied to clipboard`)
-  }).catch(() => {
-    onDone(`Failed to copy ${label}`)
-  })
+  } catch {
+    if (onError) onError(`Failed to copy ${label}. Select the text and copy manually.`)
+    else onDone(`Failed to copy ${label}`)
+  }
 }
 
 export default function CredentialsPage() {
@@ -170,29 +186,30 @@ export default function CredentialsPage() {
       list = list.filter(s => {
         const name = studentName(s).toLowerCase()
         const adm = (s.admission_no || '').toLowerCase()
-        const uname = (s.username || '').toLowerCase()
-        return name.includes(q) || adm.includes(q) || uname.includes(q)
+        const matric = (s.matric_number || '').toLowerCase()
+        return name.includes(q) || adm.includes(q) || matric.includes(q)
       })
     }
     return list
   }, [students, search, classFilter])
 
   const teachersMissing = teachers.filter(t => !t.username || !t.password).length
-  const studentsMissing = students.filter(s => !s.username || !s.pin).length
+  const studentsMissing = students.filter(s => isTertiary ? !s.password : !s.pin).length
 
   const regenerateOne = async (item: any, isTeacher: boolean) => {
     setLoadingIds(prev => new Set(prev).add(item.id))
     setError('')
     try {
-      const secret = isTeacher ? generateStrongPassword() : generatePin()
+      const secret = isTeacher || isTertiary ? generateStrongPassword().replace('Tchr@','Stud@') : generatePin()
       const updates: Record<string, string> = {}
       if (isTeacher) {
         updates.password = secret
       } else {
-        updates.pin = secret
+        if (isTertiary) updates.password = secret
+        else updates.pin = secret
       }
-      if (!item.username) {
-        updates.username = makeUniqueUsername(item, isTeacher, new Set([...teachers.map((t: any) => (t.username || '').toLowerCase()), ...students.map((s: any) => (s.username || '').toLowerCase())]))
+      if (isTeacher && !item.username) {
+        updates.username = makeUniqueUsername(item, isTeacher, new Set([...teachers.map((t: any) => (t.username || '').toLowerCase()), ]))
       }
       const { error } = await dbProxy
         .from(isTeacher ? 'teachers' : 'students')
@@ -209,7 +226,7 @@ export default function CredentialsPage() {
         const data = (allS || []).find((r: any) => r.id === item.id)
         if (data) setStudents(prev => prev.map(s => s.id === item.id ? data as Student : s))
       }
-      setSuccessMsg(`New ${isTeacher ? 'password' : 'PIN'} generated`)
+      setSuccessMsg(`New ${isTeacher || isTertiary ? 'password' : 'PIN'} generated`)
       setViewing(null)
     } catch (e: any) {
       setError(e.message || 'Regenerate failed')
@@ -224,7 +241,7 @@ export default function CredentialsPage() {
 
   const generateMissing = async (isTeacher: boolean) => {
     const items = isTeacher ? teachers : students
-    const missing = items.filter((it: any) => !it.username || (isTeacher ? !it.password : !it.pin))
+    const missing = items.filter((it: any) => isTeacher ? (!it.username || !it.password) : (isTertiary ? !it.password : !it.pin))
     if (missing.length === 0) {
       setSuccessMsg('All already have credentials')
       return
@@ -232,27 +249,28 @@ export default function CredentialsPage() {
     setBulkGenerating(true); setError('')
     try {
       for (const it of missing) {
-        const updates: Record<string, string> = {
-          username: makeUniqueUsername(it, isTeacher, new Set([...teachers.map((t: any) => (t.username || '').toLowerCase()), ...students.map((s: any) => (s.username || '').toLowerCase())])),
+        const updates: Record<string, string> = {}
+        if (isTeacher && !it.username) {
+          updates.username = makeUniqueUsername(it, isTeacher, new Set([...teachers.map((t: any) => (t.username || '').toLowerCase()), ]))
         }
         if (isTeacher) {
           updates.password = generateStrongPassword()
         } else {
-          updates.pin = generatePin()
+          if (isTertiary) updates.password = generateStrongPassword().replace('Tchr@','Stud@')
+          else updates.pin = generatePin()
         }
-        await dbProxy
+        const { error } = await dbProxy
           .from(isTeacher ? 'teachers' : 'students')
           .update(updates)
           .eq('id', it.id)
+        if (error) throw error
       }
-      // Reload
-      const { data: fresh } = await dbProxy
-        .from(isTeacher ? 'teachers' : 'students')
-        .select('*')
-        .eq('school_id', schoolId)
-        .order('first_name')
-      if (isTeacher) setTeachers((fresh || []) as Teacher[])
-      else setStudents((fresh || []) as Student[])
+      const rpcName = isTeacher ? 'get_teacher_credentials' : 'get_student_credentials'
+      const { data: fresh, error: reloadError } = await dbProxy.rpc(rpcName, { p_school_id: schoolId })
+      if (reloadError) throw reloadError
+      const freshRows = Array.isArray(fresh) ? fresh : (fresh && Array.isArray(fresh.data) ? fresh.data : [])
+      if (isTeacher) setTeachers(freshRows as Teacher[])
+      else setStudents(freshRows as Student[])
       setSuccessMsg(`Generated credentials for ${missing.length} ${isTeacher ? (isTertiary ? 'lecturer(s)' : 'teacher(s)') : 'student(s)'}`)
     } catch (e: any) {
       setError(e.message || 'Bulk generate failed')
@@ -266,11 +284,11 @@ export default function CredentialsPage() {
     if (items.length === 0) return
     const win = window.open('', '_blank', 'width=800,height=900')
     if (!win) return
-    const secretLabel = isTeacher ? 'Password' : 'PIN'
+    const secretLabel = isTeacher || isTertiary ? 'Password' : 'PIN'
     const slips = items.map((it: any, i: number) => {
       const name = isTeacher ? teacherName(it as Teacher) : studentName(it as Student)
-      const username = it.username || '(not set)'
-      const secret = isTeacher ? (it.password || '(not set)') : (it.pin || '(not set)')
+      const username = isTeacher ? (it.username || '(not set)') : (isTertiary ? (it.matric_number || '(not set)') : (it.admission_no || '(not set)'))
+      const secret = isTeacher || isTertiary ? (it.password || '(not set)') : (it.pin || '(not set)')
       const cls = !isTeacher && it.class_id ? classMap[it.class_id]?.name || '' : ''
       return `
         <div style="page-break-inside: avoid; break-inside: avoid; padding: 12px 14px; border: 1px dashed #9ca3af; border-radius: 8px; font-family: Arial, sans-serif;">
@@ -281,12 +299,12 @@ export default function CredentialsPage() {
           <table style="width: 100%; font-size: 12.5px; border-collapse: collapse;">
             <tr><td style="padding: 3px 0; color: #6b7280; width: 120px;">Name:</td><td style="font-weight: 600;">${name}</td></tr>
             ${cls ? `<tr><td style="padding: 3px 0; color: #6b7280;">Class:</td><td>${cls}</td></tr>` : ''}
-            ${!isTeacher ? `<tr><td style="padding: 3px 0; color: #6b7280;">Admission No:</td><td style="font-family: monospace; font-weight: 700; color: #0D9488;">${it.admission_no || '(not set)'}</td></tr>` : ''}
+            ${!isTeacher ? `<tr><td style="padding: 3px 0; color: #6b7280;">${isTertiary ? 'Matric No' : 'Admission No'}:</td><td style="font-family: monospace; font-weight: 700; color: #0D9488;">${username}</td></tr>` : ''}
             ${isTeacher && it.staff_id ? `<tr><td style="padding: 3px 0; color: #6b7280;">Staff ID:</td><td>${it.staff_id}</td></tr>` : ''}
             ${isTeacher ? `<tr><td style="padding: 3px 0; color: #6b7280;">Username:</td><td style="font-family: monospace; font-weight: 600; color: #0D9488;">${username}</td></tr>` : ''}
             <tr><td style="padding: 3px 0; color: #6b7280;">${secretLabel}:</td><td style="font-family: monospace; font-weight: 700; color: #dc2626; font-size: 16px;">${secret}</td></tr>
           </table>
-          <p style="margin: 6px 0 0; font-size: 10px; color: #9ca3af; text-align: center;">Use Admission No and PIN to login. Slip ${i + 1} of ${items.length}</p>
+          <p style="margin: 6px 0 0; font-size: 10px; color: #9ca3af; text-align: center;">Use ${isTeacher ? 'Username and Password' : isTertiary ? 'Matric No and Password' : 'Admission No and PIN'} to login. Slip ${i + 1} of ${items.length}</p>
         </div>
       `
     }).join('')
@@ -418,7 +436,7 @@ export default function CredentialsPage() {
                   <th className="text-left text-[11px] font-bold text-slate-500 uppercase tracking-wider px-4 py-3">{isTertiary ? 'Matric No' : 'Admission No'}</th>
                 )}
                 <th className="text-left text-[11px] font-bold text-slate-500 uppercase tracking-wider px-4 py-3">Username</th>
-                <th className="text-left text-[11px] font-bold text-slate-500 uppercase tracking-wider px-4 py-3">{tab === 'teachers' ? 'Password' : 'PIN'}</th>
+                <th className="text-left text-[11px] font-bold text-slate-500 uppercase tracking-wider px-4 py-3">{tab === 'teachers' || isTertiary ? 'Password' : 'PIN'}</th>
                 <th className="text-left text-[11px] font-bold text-slate-500 uppercase tracking-wider px-4 py-3">Status</th>
                 <th className="text-right text-[11px] font-bold text-slate-500 uppercase tracking-wider px-4 py-3">Actions</th>
               </tr>
@@ -437,8 +455,8 @@ export default function CredentialsPage() {
                 (tab === 'teachers' ? filteredTeachers : filteredStudents).map((item: any, i: number) => {
                   const isTeacher = tab === 'teachers'
                   const name = isTeacher ? teacherName(item as Teacher) : studentName(item as Student)
-                  const username = item.username || ''
-                  const secret = isTeacher ? (item.password || '') : (item.pin || '')
+                  const username = isTeacher ? (item.username || '') : (isTertiary ? (item.matric_number || '') : (item.admission_no || ''))
+                  const secret = isTeacher || isTertiary ? (item.password || '') : (item.pin || '')
                   const needsRegenFlag = needsRegen(secret, isTeacher)
                   const isLoading = loadingIds.has(item.id)
                   return (
@@ -458,15 +476,15 @@ export default function CredentialsPage() {
                         </div>
                       </td>
                       <td className="px-4 py-3 text-sm text-slate-600">
-                        {isTeacher ? (item.staff_id || '-') : (item.admission_no || '-')}
+                        {isTeacher ? (item.staff_id || '-') : (isTertiary ? (item.matric_number || '-') : (item.admission_no || '-'))}
                       </td>
-                      <td className="px-4 py-3">
+                      {isTeacher && <td className="px-4 py-3">
                         {username ? (
                           <span className="text-sm font-mono text-slate-800">{username}</span>
                         ) : (
                           <span className="text-xs text-orange-600 italic">not set</span>
                         )}
-                      </td>
+                      </td>}
                       <td className="px-4 py-3">
                         {secret ? (
                           <span className="inline-flex items-center gap-1.5">
@@ -494,7 +512,7 @@ export default function CredentialsPage() {
                             <Eye className="w-3.5 h-3.5" />
                           </button>
                           <button
-                            onClick={() => copyToClipboard(`Username: ${username}\n${isTeacher ? 'Password' : 'PIN'}: ${secret}`, 'Credentials', setSuccessMsg)}
+                            onClick={() => copyToClipboard(`${isTeacher ? 'Username' : isTertiary ? 'Matric No' : 'Admission No'}: ${username}\n${isTeacher || isTertiary ? 'Password' : 'PIN'}: ${secret}`, 'Credentials', setSuccessMsg, setError)}
                             disabled={!secret}
                             className="p-1.5 text-slate-400 hover:text-blue-600 hover:bg-blue-50 rounded transition disabled:opacity-30"
                             title="Copy"
@@ -537,25 +555,25 @@ export default function CredentialsPage() {
                   {viewing.isTeacher ? teacherName(viewing.item as Teacher) : studentName(viewing.item as Student)}
                 </p>
                 <p className="text-xs text-slate-400">
-                  {viewing.isTeacher ? (viewing.item.staff_id || '-') : (viewing.item.admission_no || '-')}
+                  {viewing.isTeacher ? (viewing.item.staff_id || '-') : (isTertiary ? (viewing.item.matric_number || '-') : (viewing.item.admission_no || '-'))}
                 </p>
               </div>
 
               <div className="space-y-2">
                 <div className="p-3 bg-slate-50 rounded-lg">
-                  <p className="text-xs text-slate-500 mb-1">Username</p>
-                  <p className="text-sm font-mono text-slate-800">{viewing.item.username || '(not set)'}</p>
+                  <p className="text-xs text-slate-500 mb-1">{viewing.isTeacher ? 'Username' : isTertiary ? 'Matric No' : 'Admission No'}</p>
+                  <p className="text-sm font-mono text-slate-800">{viewing.isTeacher ? (viewing.item.username || '(not set)') : (isTertiary ? (viewing.item.matric_number || '(not set)') : (viewing.item.admission_no || '(not set)'))}</p>
                 </div>
                 <div className="p-3 bg-slate-50 rounded-lg">
-                  <p className="text-xs text-slate-500 mb-1">{viewing.isTeacher ? 'Password' : 'PIN'}</p>
+                  <p className="text-xs text-slate-500 mb-1">{viewing.isTeacher || isTertiary ? 'Password' : 'PIN'}</p>
                   <p className="text-sm font-mono text-slate-800">
-                    {viewing.isTeacher ? (viewing.item.password || '(not set)') : (viewing.item.pin || '(not set)')}
+                    {viewing.isTeacher || isTertiary ? (viewing.item.password || '(not set)') : (viewing.item.pin || '(not set)')}
                   </p>
                 </div>
-                {needsRegen(viewing.isTeacher ? (viewing.item.password || '') : (viewing.item.pin || ''), viewing.isTeacher) && (
+                {needsRegen(viewing.isTeacher || isTertiary ? (viewing.item.password || '') : (viewing.item.pin || ''), viewing.isTeacher || isTertiary) && (
                   <div className="p-3 bg-orange-50 border border-orange-200 rounded-lg">
                     <p className="text-xs text-orange-700">
-                      This {viewing.isTeacher ? 'password' : 'PIN'} is hashed or weak. Click "Regenerate" to create a new plain-text one.
+                      This {viewing.isTeacher || isTertiary ? 'password' : 'PIN'} is hashed or weak. Click "Regenerate" to create a new plain-text one.
                     </p>
                   </div>
                 )}
@@ -563,8 +581,8 @@ export default function CredentialsPage() {
 
               <div className="flex items-center gap-2 pt-2">
                 <button
-                  onClick={() => copyToClipboard(`Username: ${viewing.item.username}\n${viewing.isTeacher ? 'Password' : 'PIN'}: ${viewing.isTeacher ? viewing.item.password : viewing.item.pin}`, 'Credentials', setSuccessMsg)}
-                  disabled={!viewing.item.username || (viewing.isTeacher ? !viewing.item.password : !viewing.item.pin)}
+                  onClick={() => copyToClipboard(`${viewing.isTeacher ? 'Username' : isTertiary ? 'Matric No' : 'Admission No'}: ${viewing.isTeacher ? viewing.item.username : isTertiary ? viewing.item.matric_number : viewing.item.admission_no}\n${viewing.isTeacher || isTertiary ? 'Password' : 'PIN'}: ${viewing.isTeacher || isTertiary ? viewing.item.password : viewing.item.pin}`, 'Credentials', setSuccessMsg, setError)}
+                  disabled={viewing.isTeacher || isTertiary ? !viewing.item.password : !viewing.item.pin}
                   className="flex-1 flex items-center justify-center gap-2 px-4 py-2 bg-blue-50 text-blue-700 border border-blue-200 rounded-lg text-sm font-medium hover:bg-blue-100 transition disabled:opacity-50"
                 >
                   <Copy className="w-4 h-4" /> Copy

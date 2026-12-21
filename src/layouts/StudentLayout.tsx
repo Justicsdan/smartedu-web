@@ -11,7 +11,7 @@ const allNavItems = [
   { icon: Home, label: 'Home', path: '/dashboard/student' },
   // index 1 is mode-aware — set in component
   { icon: BarChart3, label: 'Results', path: '/dashboard/student/results', traditionalOnly: true },
-  { icon: BookOpenCheck, label: 'Progress', path: '/dashboard/student/results', aceOnly: true },
+  { icon: BookOpenCheck, label: 'Progress Report', path: '/dashboard/student/results', aceOnly: true },
   { icon: ClipboardList, label: 'Assignments', path: '/dashboard/student/assignments' },
   { icon: BookOpen, label: 'CBT Exams', path: '/dashboard/student/cbt' },
   { icon: Megaphone, label: 'Announcements', path: '/dashboard/student/announcements' },

@@ -160,6 +160,14 @@ export default function ClassesPage() {
         class_level: classForm.class_level || null,
         next_class_id: classForm.next_class_id || null,
       }
+      const gradeOrder = ['RR', 'Grade 1', 'Grade 2', 'Grade 3', 'Grade 4', 'Grade 5', 'Grade 6', 'Grade 7', 'Grade 8', 'Grade 9', 'Grade 10', 'Grade 11', 'Grade 12']
+      const normName = payload.name.trim().toLowerCase() === 'grade r' ? 'RR' : payload.name.trim()
+      const gradeIdx = gradeOrder.findIndex(g => g.toLowerCase() === normName.toLowerCase())
+      if (gradeIdx >= 0) {
+        const nextName = gradeOrder[gradeIdx + 1]
+        const nextCls = nextName ? classes.find(c => c.name.trim().toLowerCase() === nextName.toLowerCase() && c.id !== editingClass?.id) : null
+        payload.next_class_id = nextCls ? nextCls.id : null
+      }
       if (editingClass) {
         const { error } = await dbProxy.from('classes').update({
           name: payload.name,
@@ -174,6 +182,13 @@ export default function ClassesPage() {
         const { error } = await dbProxy.from('classes').insert(payload)
         if (error) throw error
         setSuccessMsg('Class created')
+      }
+      if (gradeIdx > 0) {
+        const prevName = gradeOrder[gradeIdx - 1]
+        const { data: selfRows } = await dbProxy.from('classes').select('id').eq('school_id', schoolId).eq('name', payload.name)
+        const selfId = editingClass?.id || (Array.isArray(selfRows) ? selfRows[0]?.id : selfRows?.id)
+        const prevCls = classes.find(c => (prevName === 'RR' ? ['rr', 'grade r'].includes(c.name.trim().toLowerCase()) : c.name.trim().toLowerCase() === prevName.toLowerCase()))
+        if (selfId && prevCls) await dbProxy.from('classes').update({ next_class_id: selfId }).eq('id', prevCls.id)
       }
       setShowClassModal(false)
       await loadData()

@@ -1,6 +1,6 @@
 import { useState, useEffect } from 'react'
 import { useParams, useNavigate } from 'react-router-dom'
-import { supabase } from '../lib/supabase'
+import { apiConfig } from '../lib/apiConfig'
 import { User, Users, Shield, ArrowLeft, ArrowRight, AlertTriangle, Loader2, School, Sparkles, CheckCircle2 } from 'lucide-react'
 
 function parseColor(v: any, fallback: string): string {
@@ -36,12 +36,12 @@ export default function SchoolCodeLoginPage() {
     if (!code) { setError('No school code provided in URL'); setLoading(false); return }
     ;(async () => {
       try {
-        const { data, error } = await supabase
-          .from('schools')
-          .select('id, school_code, name, logo_url, motto, location, address, official_phone, whatsapp, school_type, is_active')
-          .eq('school_code', code.trim().toLowerCase())
-          .maybeSingle()
-        if (error) throw error
+        const res = await fetch(apiConfig.schoolLookupUrl(code.trim().toLowerCase()), {
+          headers: { apikey: apiConfig.anonKey, Authorization: 'Bearer ' + apiConfig.anonKey },
+        })
+        const json = await res.json().catch(() => null)
+        if (!res.ok) throw new Error(json?.error?.message || json?.message || 'Failed to load school information')
+        const data = Array.isArray(json) ? json[0] : json?.data
         if (!data) { setError(`No school found with code "${code}".`); setLoading(false); return }
         setSchool(data)
         setLoading(false)

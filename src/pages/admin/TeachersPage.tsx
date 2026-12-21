@@ -1,3 +1,4 @@
+import { apiConfig } from '../../lib/apiConfig'
 import { useState, useEffect, useMemo } from "react"
 import { dbProxy } from '../../lib/dbProxy'
 import { useAuth } from '../../contexts/AuthContext'
@@ -486,12 +487,11 @@ function AddTeacherModal({ classes, schoolId, onClose, onSaved }: { classes: Sch
         const storagePath = 'teachers/' + tempId + '/' + timestamp + '.' + ext
         const mimeMap: Record<string, string> = { jpg: 'jpeg', jpeg: 'jpeg', png: 'png', gif: 'gif', webp: 'webp' }
         const mime = mimeMap[ext] || 'jpeg'
-        const SUPABASE_URL = (import.meta as any).env.VITE_SUPABASE_URL
-        const ANON_KEY = (import.meta as any).env.VITE_SUPABASE_ANON_KEY
-        const uploadUrl = SUPABASE_URL + '/storage/v1/object/passports/' + storagePath
-        const res = await fetch(uploadUrl, { method: 'POST', headers: { apikey: ANON_KEY, Authorization: 'Bearer ' + ANON_KEY, 'Content-Type': 'image/' + mime, 'x-upsert': 'true' }, body: file })
+        const ANON_KEY = apiConfig.anonKey
+        const uploadUrl = apiConfig.storageUploadUrl('passports', storagePath)
+        const res = await fetch(uploadUrl, { method: 'POST', headers: { apikey: ANON_KEY, Authorization: 'Bearer ' + ANON_KEY, 'x-auth-token': localStorage.getItem('smartedu_token') || '', 'Content-Type': 'image/' + mime, 'x-upsert': 'true' }, body: file })
         if (!res.ok) throw new Error('Upload failed (' + res.status + ')')
-        setPassportUrl(SUPABASE_URL + '/storage/v1/object/public/passports/' + storagePath)
+        setPassportUrl(apiConfig.storagePublicUrl('passports', storagePath))
       } catch (e: any) { setError('Upload failed: ' + e.message) } finally { setUploading(false) }
     }
     input.click()

@@ -38,6 +38,7 @@ export default function AcademicPage() {
   const [showTermModal, setShowTermModal] = useState(false)
   const [sessionForm, setSessionForm] = useState({ name: '' })
   const [termForm, setTermForm] = useState({ name: '', session_id: '', term_start_date: '', term_end_date: '' })
+  const [editingTermId, setEditingTermId] = useState('')
 
   const yearOf = (name?: string) => parseInt(String(name || '').slice(0, 4)) || 0
   const termRank = (name?: string) => {
@@ -108,23 +109,25 @@ export default function AcademicPage() {
     if (!termForm.name.trim() || !termForm.session_id) { setError('Term name and session are required'); return }
     setError('')
     try {
-      const { error } = await dbProxy.from('terms').insert({
-        school_id: schoolId,
+      const payload = {
         name: termForm.name.trim(),
         session_id: termForm.session_id,
-        is_current: false,
         term_start_date: termForm.term_start_date || null,
         term_end_date: termForm.term_end_date || null,
-      })
+      }
+      const { error } = editingTermId
+        ? await dbProxy.from('terms').update(payload).eq('id', editingTermId).eq('school_id', schoolId)
+        : await dbProxy.from('terms').insert({ school_id: schoolId, is_current: false, ...payload })
       if (error) throw error
       setShowTermModal(false)
+      setEditingTermId('')
       setTermForm({ name: '', session_id: '', term_start_date: '', term_end_date: '' })
       const { data } = await dbProxy.from('terms').select('*').eq('school_id', schoolId).order('created_at', { ascending: false })
       const curSess = (sessions || []).find((x: any) => x.is_current)?.name || ''
       const curTerm = (data || []).find((x: any) => x.is_current)?.name || ''
       await dbProxy.from('school_settings').update({ current_session: curSess, current_term: curTerm }).eq('school_id', schoolId)
       setTerms((data || []) as Term[])
-      setSuccessMsg('Term created')
+      setSuccessMsg(editingTermId ? 'Term updated' : 'Term created')
     } catch (e: any) {
       setError(e.message || 'Save failed')
     }
@@ -302,7 +305,7 @@ export default function AcademicPage() {
             <button onClick={createMissingTerms} disabled={creatingMissing} className="flex items-center gap-1.5 px-3 py-1.5 bg-violet-700 text-white rounded-lg text-xs font-medium hover:bg-violet-800 transition disabled:opacity-60">
               {creatingMissing ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Plus className="w-3.5 h-3.5" />} Create Missing Terms
             </button>
-            <button onClick={() => { setTermForm({ name: '', session_id: '', term_start_date: '', term_end_date: '' }); setShowTermModal(true) }} className="flex items-center gap-1.5 px-3 py-1.5 bg-[#059669] text-white rounded-lg text-xs font-medium hover:bg-[#059669] transition">
+            <button onClick={() => { setEditingTermId(''); setTermForm({ name: '', session_id: '', term_start_date: '', term_end_date: '' }); setShowTermModal(true) }} className="flex items-center gap-1.5 px-3 py-1.5 bg-[#059669] text-white rounded-lg text-xs font-medium hover:bg-[#059669] transition">
               <Plus className="w-3.5 h-3.5" /> New Term
             </button>
           </div>
@@ -331,6 +334,7 @@ export default function AcademicPage() {
                       </div>
                     </div>
                     <div className="flex items-center gap-2">
+                      <button onClick={() => { setEditingTermId(t.id); setTermForm({ name: t.name, session_id: t.session_id, term_start_date: t.term_start_date || '', term_end_date: t.term_end_date || '' }); setShowTermModal(true) }} className="px-3 py-1.5 bg-slate-50 text-slate-700 border border-slate-200 rounded-lg text-xs font-medium hover:bg-slate-100 transition">Edit Dates</button>
                       {t.is_current && (
                         <span className="inline-flex items-center gap-1 px-2 py-1 bg-green-100 text-green-700 rounded text-xs font-medium">
                           <CheckCircle className="w-3 h-3" /> Active
@@ -379,7 +383,7 @@ export default function AcademicPage() {
         <div className="fixed inset-0 bg-gradient-to-r from-slate-900 to-slate-700/60 backdrop-blur-sm flex items-center justify-center z-50 p-4" onClick={() => setShowTermModal(false)}>
           <div className="bg-white rounded-2xl shadow-xl max-w-md w-full" onClick={e => e.stopPropagation()}>
             <div className="flex items-center justify-between p-5 border-b border-slate-100">
-              <h2 className="text-lg font-bold text-slate-800">New Term</h2>
+              <h2 className="text-lg font-bold text-slate-800">{editingTermId ? 'Edit Term' : 'New Term'}</h2>
               <button onClick={() => setShowTermModal(false)} className="text-slate-400 hover:text-slate-600"><X className="w-5 h-5" /></button>
             </div>
             <div className="p-5 space-y-3">

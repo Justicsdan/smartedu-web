@@ -126,7 +126,7 @@ export default function UniAdminDashboard() {
     },
     {
       title: 'Credentials',
-      description: 'Generate and manage usernames, lecturer passwords, and student PINs.',
+      description: 'Generate and manage lecturer passwords and student passwords.',
       to: '/dashboard/tertiary/credentials',
       icon: KeyRound,
       badge: 'Access control',

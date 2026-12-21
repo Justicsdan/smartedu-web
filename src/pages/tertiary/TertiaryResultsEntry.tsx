@@ -355,11 +355,12 @@ dbProxy.from('uni_profiles').select('student_id, programme_type').eq('school_id'
                     const student = studentsMap[enr.student_id]
                     const name = student ? `${student.first_name} ${student.last_name}` : '—'
                     const admNo = student?.admission_no || '—'
+                    const rowProg: ProgrammeType = studentProgrammeMap[enr.student_id] || programmeType
                     const raw = scoreDraft[enr.student_id] ?? ''
                     const score = Number(raw)
                     const validScore = raw !== '' && !isNaN(score) && score >= 0 && score <= 100
                     const computed = validScore
-                      ? computeProgrammeResult({ score, creditUnits, schoolType, programmeType })
+                      ? computeProgrammeResult({ score, creditUnits, schoolType, programmeType: rowProg })
                       : null
                     const existing = existingResults.find(r => r.student_id === enr.student_id)
                     const existingComputed =
@@ -368,7 +369,7 @@ dbProxy.from('uni_profiles').select('student_id, programme_type').eq('school_id'
                             score: Number(existing.total_score),
                             creditUnits,
                             schoolType,
-                            programmeType,
+                            programmeType: rowProg,
                           })
                         : null
                     const activeGrade = computed?.grade || existing?.grade

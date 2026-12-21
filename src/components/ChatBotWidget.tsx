@@ -2,14 +2,14 @@ import { useState, useRef, useEffect } from 'react'
 import { X, Send, Bot, Loader2, RotateCcw, ShieldCheck } from 'lucide-react'
 import ReactMarkdown from 'react-markdown'
 import remarkGfm from 'remark-gfm'
+import { apiConfig } from '../lib/apiConfig'
 
 interface Message {
   role: 'user' | 'assistant'
   text: string
 }
 
-const SUPABASE_URL = 'https://tcjsmkhmfjigutfhjtem.supabase.co'
-const ANON_KEY = 'sb_publishable_zWDvjhEldcV8eutnlRypGA_LGpOUhkg'
+const ANON_KEY = apiConfig.anonKey
 
 const ROLE_SUGGESTIONS: Record<string, string[]> = {
   'School Admin': [
@@ -131,11 +131,12 @@ export default function ChatBotWidget({
     }
 
     try {
-      const res = await fetch(SUPABASE_URL + '/functions/v1/chat-ai', {
+      const res = await fetch(apiConfig.chatUrl, {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
           'Authorization': 'Bearer ' + ANON_KEY,
+          'x-auth-token': localStorage.getItem('smartedu_token') || '',
         },
         body: JSON.stringify(payload)
       })

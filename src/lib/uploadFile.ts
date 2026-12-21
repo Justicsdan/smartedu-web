@@ -10,7 +10,9 @@ export async function uploadToBucket(bucket: string, storagePath: string, file: 
   const res = await fetch(apiConfig.storageUploadUrl(bucket, storagePath), {
     method: 'POST',
     headers: {
-      apikey: apiConfig.anonKey, Authorization: 'Bearer ' + apiConfig.anonKey,
+      apikey: apiConfig.anonKey,
+      Authorization: 'Bearer ' + apiConfig.anonKey,
+      'x-auth-token': localStorage.getItem('smartedu_token') || '',
       'Content-Type': contentType,
       'x-upsert': 'true',
     },
@@ -22,5 +24,6 @@ export async function uploadToBucket(bucket: string, storagePath: string, file: 
     throw new Error('Upload failed (' + res.status + '): ' + body)
   }
 
-  return apiConfig.storagePublicUrl(bucket, storagePath)
+  const data = await res.json().catch(() => null)
+  return data?.publicUrl || data?.public_url || apiConfig.storagePublicUrl(bucket, storagePath)
 }

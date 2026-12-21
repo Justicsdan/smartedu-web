@@ -71,11 +71,47 @@ const HABIT_GROUPS: { title: string; items: [string, string][] }[] = [
   { title: 'Social Traits', items: [['considerate_of_others','Considerate of others'],['is_cooperative','Is cooperative'],['exhibits_self_control','Exhibits self control'],['respectful_of_authority','Respectful of authority'],['responds_well_to_corrections','Responds well to corrections'],['promotes_school_spirit','Promotes school spirit']] },
   { title: 'Personal Traits', items: [['ability_to_establish_own_goals','Ability to establish own goals'],['successfully_reaches_goals','Successfully reaches goals'],['displays_flexibility','Displays flexibility'],['shows_creativity','Shows creativity'],['general_overall_progress','General overall progress']] },
 ]
-const ALPHABET_LESSONS: [string, string][] = [
-  ['ape_antelope_armadillo','Ape, Antelope, Armadillo'],['mule_sunfish_fox','Mule, Sunfish, Fox'],['robin_emu_elephant','Robin, Emu, Elephant'],['buffalo_nightingale_gerbil','Buffalo, Nightingale, Gerbil'],['panther_tiger_peacock','Panther, Tiger, Peacock'],['ibex_inchworm_duck','Ibex, Inchworm, Duck'],['hippopotamus_okapi_ostrich','Hippopotamus, Okapi, Ostrich'],['lizard_kangaroo_cockatoo','Lizard, Kangaroo, Cockatoo'],['giraffe_jaguar_walrus','Giraffe, Jaguar, Walrus'],['unicorn_umbrella_bird_vole','Unicorn, Umbrella Bird, Vole'],['quail_ox_butterfly','Quail, Ox, Butterfly'],['yak_zebra','Yak, Zebra'],
+const RR_LESSONS: [string, string][] = [
+  ['antelope', 'Antelope'], ['mule', 'Mule'], ['sunfish', 'Sunfish'],
+  ['fox', 'Fox'], ['rabbit', 'Rabbit'], ['elephant', 'Elephant'],
+  ['buffalo', 'Buffalo'], ['nightingale', 'Nightingale'], ['goldfish', 'Goldfish'],
+  ['tiger', 'Tiger'], ['peacock', 'Peacock'], ['inchworm', 'Inchworm'],
+  ['duck', 'Duck'], ['hippopotamus', 'Hippopotamus'], ['ostrich', 'Ostrich'],
+  ['lizard', 'Lizard'], ['kangaroo', 'Kangaroo'], ['cockatoo', 'Cockatoo'],
+  ['jaguar', 'Jaguar'], ['walrus', 'Walrus'], ['umbrella_bird', 'Umbrella Bird'],
+  ['vole', 'Vole'], ['quail', 'Quail'], ['ox', 'Ox'],
+  ['yak', 'Yak'], ['zebra', 'Zebra'], ['ape', 'Ape'],
+  ['emu', 'Emu'], ['gerbil', 'Gerbil'], ['ibex', 'Ibex'],
+  ['okapi', 'Okapi'], ['civet', 'Civet'], ['unicorn', 'Unicorn'],
+  ['butterfly', 'Butterfly'], ['armadillo', 'Armadillo'], ['review', 'Review'],
 ]
-const ALPHABET_SKILLS: [string, string][] = [
-  ['letter_recognition','Letter Recognition'],['sounding_of_letter','Sounding of Letter'],['letter_formation','Letter Formation'],['blending_of_sounds','Blending of Sounds'],['physical_development','Physical Development'],['bible_memorization','Bible Memorization'],
+const RR_SKILLS: [string, string][] = [
+  ['sound_recognition', 'Sound Recognition'],
+  ['auditory_comprehension', 'Auditory Comprehension'],
+  ['oral_work', 'Oral Work'],
+  ['physical_development', 'Physical Development'],
+]
+const GRADE1_LESSONS: [string, string][] = [
+  ['ape_antelope_armadillo', 'Ape, Antelope, Armadillo'],
+  ['mule_sunfish_fox', 'Mule, Sunfish, Fox'],
+  ['robin_emu_elephant', 'Robin, Emu, Elephant'],
+  ['buffalo_nightingale_gerbil', 'Buffalo, Nightingale, Gerbil'],
+  ['panther_tiger_peacock', 'Panther, Tiger, Peacock'],
+  ['ibex_inchworm_duck', 'Ibex, Inchworm, Duck'],
+  ['hippopotamus_okapi_ostrich', 'Hippopotamus, Okapi, Ostrich'],
+  ['lizard_kangaroo_cockatoo', 'Lizard, Kangaroo, Cockatoo'],
+  ['giraffe_jaguar_walrus', 'Giraffe, Jaguar, Walrus'],
+  ['unicorn_umbrella_bird_vole', 'Unicorn, Umbrella Bird, Vole'],
+  ['quail_ox_butterfly', 'Quail, Ox, Butterfly'],
+  ['yak_zebra', 'Yak, Zebra'],
+]
+const GRADE1_SKILLS: [string, string][] = [
+  ['letter_recognition', 'Letter Recognition'],
+  ['sounding_of_letter', 'Sounding of Letter'],
+  ['letter_formation', 'Letter Formation'],
+  ['blending_of_sounds', 'Blending of Sounds'],
+  ['physical_development', 'Physical Development'],
+  ['bible_memorization', 'Bible Memorization'],
 ]
 
 export default function StudentResultsPage() {
@@ -266,7 +302,7 @@ export default function StudentResultsPage() {
       <div className="flex items-center justify-center min-h-[60vh] bg-gradient-to-br from-slate-50 via-white to-emerald-50/30">
         <div className="flex flex-col items-center gap-4">
           <div className="w-14 h-14 border-4 border-emerald-500 border-t-transparent rounded-full animate-spin shadow-lg shadow-emerald-500/20" />
-          <span className="text-sm font-semibold text-slate-700">Loading results...</span>
+          <span className="text-sm font-semibold text-slate-700">{effectiveCurriculumMode === 'ace' ? 'Loading progress report...' : 'Loading results...'}</span>
         </div>
       </div>
     )
@@ -278,6 +314,10 @@ export default function StudentResultsPage() {
   const displayName = [student?.first_name, student?.middle_name, student?.last_name].filter(Boolean).join(' ').trim() || 'Student'
   const admissionNo = pickString(student, 'admission_no')
   const studentClass = classInfo ? (classInfo.name + (classInfo.section ? ' ' + classInfo.section : '')) : (student?.class_name || '')
+  const isRR = studentClass.toUpperCase().replace(/\s+/g, '').includes('RR')
+  const isGrade1 = studentClass.includes('Grade 1')
+  const activeLessons = isRR ? RR_LESSONS : GRADE1_LESSONS
+  const activeSkills = isRR ? RR_SKILLS : GRADE1_SKILLS
 
   const handleAcePrint = async () => {
     let sessionName = ''
@@ -291,6 +331,8 @@ export default function StudentResultsPage() {
       schoolMotto: schoolInfo?.motto || '',
       schoolLogo: schoolInfo?.logo_url || '',
       schoolAddress: schoolInfo?.address || '',
+      schoolPhone: schoolInfo?.official_phone || '',
+      schoolEmail: schoolInfo?.official_email || '',
       studentName: displayName,
       admissionNo,
       sessionName,
@@ -424,7 +466,7 @@ export default function StudentResultsPage() {
     <div className="px-3 sm:px-4 lg:px-6 py-4 sm:py-6 max-w-5xl mx-auto space-y-4">
       <div className="flex items-start justify-between gap-3 flex-wrap">
         <div>
-          <h1 className="text-xl sm:text-2xl font-bold text-slate-900 tracking-tight">My Results</h1>
+          <h1 className="text-xl sm:text-2xl font-bold text-slate-900 tracking-tight">{effectiveCurriculumMode === 'ace' ? 'Progress Report' : 'My Results'}</h1>
           <p className="text-xs sm:text-sm text-slate-500 mt-1">{currentTermName} {effectiveCurriculumMode === 'ace' && <span className="ml-2 px-2 py-0.5 rounded text-[10px] font-bold uppercase bg-violet-100 text-violet-700">ACE Mode</span>}</p>
         </div>
         <div className="flex items-center gap-2">
@@ -435,7 +477,7 @@ export default function StudentResultsPage() {
           </button>
           <button onClick={handlePrint} disabled={!currentSummary && effectiveCurriculumMode !== 'ace'}
             className="flex items-center gap-2 px-3 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-700 transition text-white font-semibold text-sm shadow-sm disabled:opacity-50">
-            <Printer size={14} strokeWidth={2.4} /><span>Print Report</span>
+            <Printer size={14} strokeWidth={2.4} /><span>{effectiveCurriculumMode === 'ace' ? 'Print Progress Report' : 'Print Report'}</span>
           </button>
         </div>
       </div>
@@ -463,7 +505,7 @@ export default function StudentResultsPage() {
           })
         return (
           <div className="flex items-center gap-2 flex-wrap">
-            <span className="text-xs font-semibold text-slate-500 mr-1">View results for:</span>
+            <span className="text-xs font-semibold text-slate-500 mr-1">{effectiveCurriculumMode === 'ace' ? 'View progress report for:' : 'View results for:'}</span>
             {sortedTerms.map((term: any) => {
               const isActive = selectedTermId === term.id
               return (
@@ -484,7 +526,7 @@ export default function StudentResultsPage() {
         <div className="flex items-start gap-3 px-4 py-3 rounded-xl bg-red-50 border border-red-200 text-red-800">
           <AlertCircle size={18} className="flex-shrink-0 mt-0.5" />
           <div className="flex-1 text-sm">
-            <div className="font-semibold">Couldn't load results</div>
+            <div className="font-semibold">{effectiveCurriculumMode === 'ace' ? "Couldn't load progress report" : "Couldn't load results"}</div>
             <div className="text-red-700/90 text-xs mt-0.5">{error}</div>
           </div>
         </div>
@@ -676,21 +718,21 @@ export default function StudentResultsPage() {
             </div>
           )}
 
-          {currentAceReport && (studentClass.includes('Grade 1') || (currentAceReport.alphabet_progress && Object.values(currentAceReport.alphabet_progress).some(v => v))) && (
+          {currentAceReport && (isRR || isGrade1) && (currentAceReport.alphabet_progress && Object.values(currentAceReport.alphabet_progress).some(v => v)) && (
             <div className="bg-white rounded-2xl shadow-sm border border-slate-200 p-5 space-y-3">
-              <h3 className="text-base font-bold text-slate-900">Alphabet Progress</h3>
+              <h3 className="text-base font-bold text-slate-900">{isRR ? 'Reading Progress' : 'Alphabet Progress'}</h3>
               <p className="text-xs text-slate-500">E Excellent, G Good, S Satisfactory, N Needs Improvement</p>
               <div className="overflow-x-auto">
                 <table className="w-full text-xs">
                   <thead><tr className="bg-slate-50">
                     <th className="text-left p-2 text-slate-600">Lesson</th>
-                    {ALPHABET_SKILLS.map(([k, label]) => <th key={k} className="p-2 text-slate-600">{label}</th>)}
+                    {activeSkills.map(([k, label]) => <th key={k} className="p-2 text-slate-600">{label}</th>)}
                   </tr></thead>
                   <tbody>
-                    {ALPHABET_LESSONS.map(([lessonKey, lessonLabel]) => (
+                    {activeLessons.map(([lessonKey, lessonLabel]) => (
                       <tr key={lessonKey} className="border-t border-slate-100">
                         <td className="p-2 font-medium text-slate-700">{lessonLabel}</td>
-                        {ALPHABET_SKILLS.map(([skillKey]) => (
+                        {activeSkills.map(([skillKey]) => (
                           <td key={skillKey} className="p-2 text-center font-bold text-violet-700">{(currentAceReport.alphabet_progress || {})[lessonKey + '__' + skillKey] || '-'}</td>
                         ))}
                       </tr>

@@ -1,3 +1,4 @@
+import { apiConfig } from '../../lib/apiConfig'
 import { useState, useEffect, useMemo } from "react"
 import { dbProxy } from '../../lib/dbProxy'
 import {
@@ -33,8 +34,7 @@ interface SchoolClass {
   tier: string | null
 }
 
-const SUPABASE_URL = (import.meta as any).env.VITE_SUPABASE_URL
-const ANON_KEY = (import.meta as any).env.VITE_SUPABASE_ANON_KEY
+const ANON_KEY = apiConfig.anonKey
 
 export default function StudentEditModal({
   student,
@@ -91,17 +91,17 @@ export default function StudentEditModal({
         const storagePath = 'students/' + student.id + '/' + timestamp + '.' + ext
         const mimeMap: Record<string, string> = { jpg: 'jpeg', jpeg: 'jpeg', png: 'png', gif: 'gif', webp: 'webp' }
         const mime = mimeMap[ext] || 'jpeg'
-        const uploadUrl = SUPABASE_URL + '/storage/v1/object/passports/' + storagePath
+        const uploadUrl = apiConfig.storageUploadUrl('passports', storagePath)
         const res = await fetch(uploadUrl, {
           method: 'POST',
-          headers: { apikey: ANON_KEY, Authorization: 'Bearer ' + ANON_KEY, 'Content-Type': 'image/' + mime, 'x-upsert': 'true' },
+          headers: { apikey: ANON_KEY, Authorization: 'Bearer ' + ANON_KEY, 'x-auth-token': localStorage.getItem('smartedu_token') || '', 'Content-Type': 'image/' + mime, 'x-upsert': 'true' },
           body: file,
         })
         if (!res.ok) {
           const body = await res.text()
           throw new Error('Upload failed (' + res.status + '): ' + body)
         }
-        const publicUrl = SUPABASE_URL + '/storage/v1/object/public/passports/' + storagePath
+        const publicUrl = apiConfig.storagePublicUrl('passports', storagePath)
         setPassportUrl(publicUrl)
       } catch (e: any) {
         setError('Upload failed: ' + e.message)

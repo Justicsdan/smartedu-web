@@ -127,16 +127,25 @@ Deno.serve(async (req: Request) => {
 
     switch (role) {
       case 'student': {
-        const { data, error } = await db
-          .from('students')
-          .select('id, school_id, first_name, last_name, middle_name, class_id, admission_no, passport_url, gender, date_of_birth, school_level, is_active')
-          .eq('admission_no', username)
-          .eq('pin', password)
-          .eq('is_active', true)
-          .maybeSingle();
-        if (error || !data) {
+        const higherEd = ['university','polytechnic','college_of_education','monotechnic','nursing_school','ieic'];
+        let data: Record<string, unknown> | null = null;
+        const { data: profile } = await db.from('uni_profiles').select('student_id, school_id, matric_number').ilike('matric_number', username).maybeSingle();
+        if (profile) {
+          const { data: school } = await db.from('schools').select('school_type').eq('id', profile.school_id).maybeSingle();
+          if (school && higherEd.includes(school.school_type)) {
+            const { data: student } = await db.from('students').select('id, school_id, first_name, last_name, middle_name, class_id, admission_no, passport_url, gender, date_of_birth, school_level, is_active').eq('id', profile.student_id).eq('school_id', profile.school_id).eq('password', password).eq('is_active', true).maybeSingle();
+            data = student ? { ...student, matric_number: profile.matric_number } : null;
+          }
+        } else {
+          const { data: student } = await db.from('students').select('id, school_id, first_name, last_name, middle_name, class_id, admission_no, passport_url, gender, date_of_birth, school_level, is_active').eq('admission_no', username).eq('pin', password).eq('is_active', true).maybeSingle();
+          if (student) {
+            const { data: school } = await db.from('schools').select('school_type').eq('id', student.school_id).maybeSingle();
+            if (school && !higherEd.includes(school.school_type)) data = student;
+          }
+        }
+        if (!data) {
           await recordFailedAttempt(rlKey, db);
-          return new Response(JSON.stringify({ error: 'Invalid admission number or PIN', detail: error?.message }), { status: 401, headers: { ...CORS_HEADERS, 'Content-Type': 'application/json' } });
+          return new Response(JSON.stringify({ error: 'Invalid matric/admission number or password/PIN' }), { status: 401, headers: { ...CORS_HEADERS, 'Content-Type': 'application/json' } });
         }
         user = data;
         jwtRole = 'student';

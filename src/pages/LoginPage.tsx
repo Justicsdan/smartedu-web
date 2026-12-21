@@ -2,18 +2,19 @@ import { useState } from 'react'
 import { useNavigate, useLocation } from 'react-router-dom'
 import { useAuth } from '../contexts/AuthContext'
 import { dbProxy } from '../lib/dbProxy'
+import { apiConfig } from '../lib/apiConfig'
 import {
   School, User, Shield, Lock, ArrowLeft, Hash, IdCard, Eye, EyeOff, Loader2, AlertCircle, Sparkles,
 } from 'lucide-react'
 
-const AUTH_URL = 'https://tcjsmkhmfjigutfhjtem.supabase.co/functions/v1/auth'
-const ANON_KEY = 'sb_publishable_zWDvjhEldcV8eutnlRypGA_LGpOUhkg'
+const AUTH_URL = apiConfig.authUrl
+const ANON_KEY = apiConfig.anonKey
 
 const HIGHER_ED_TYPES = ['university', 'polytechnic', 'college_of_education', 'monotechnic', 'nursing_school', 'ieic']
 
 function getRoleConfig(role: string) {
   switch (role) {
-    case 'Student': return { color: '#10b981', colorRgb: '16,185,129', icon: School, fieldOneLabel: 'Admission Number', fieldTwoLabel: 'PIN', fieldOneIcon: IdCard, isFieldTwoPassword: false, dashboard: '/dashboard/student' }
+    case 'Student': return { color: '#10b981', colorRgb: '16,185,129', icon: School, fieldOneLabel: 'Matric / Admission Number', fieldTwoLabel: 'Password / PIN', fieldOneIcon: IdCard, isFieldTwoPassword: true, dashboard: '/dashboard/student' }
     case 'School Admin': return { color: '#3b82f6', colorRgb: '59,130,246', icon: Shield, fieldOneLabel: 'Username', fieldTwoLabel: 'Password', fieldOneIcon: User, isFieldTwoPassword: true, dashboard: '/dashboard/schooladmin' }
     case 'Teacher': return { color: '#f59e0b', colorRgb: '245,158,11', icon: User, fieldOneLabel: 'Username', fieldTwoLabel: 'Password', fieldOneIcon: User, isFieldTwoPassword: true, dashboard: '/dashboard/teacher' }
     case 'Super Admin': return { color: '#8b5cf6', colorRgb: '139,92,246', icon: Shield, fieldOneLabel: 'Username', fieldTwoLabel: 'Password', fieldOneIcon: User, isFieldTwoPassword: true, dashboard: '/dashboard/superadmin' }

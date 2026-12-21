@@ -3,6 +3,10 @@ export interface AceReportData {
   schoolMotto: string
   schoolLogo: string
   schoolAddress: string
+  schoolPhone?: string
+  schoolEmail?: string
+  schoolPhone?: string
+  schoolEmail?: string
   studentName: string
   admissionNo: string
   sessionName: string
@@ -102,11 +106,17 @@ export function printAceReportCard(data: AceReportData) {
 
   const alpha = r?.alphabet_progress || {}
   const hasAlpha = Object.values(alpha).some(v => v)
-  const alphaLessons: [string, string][] = [['ape_antelope_armadillo','Ape, Antelope, Armadillo'],['mule_sunfish_fox','Mule, Sunfish, Fox'],['robin_emu_elephant','Robin, Emu, Elephant'],['buffalo_nightingale_gerbil','Buffalo, Nightingale, Gerbil'],['panther_tiger_peacock','Panther, Tiger, Peacock'],['ibex_inchworm_duck','Ibex, Inchworm, Duck'],['hippopotamus_okapi_ostrich','Hippopotamus, Okapi, Ostrich'],['lizard_kangaroo_cockatoo','Lizard, Kangaroo, Cockatoo'],['giraffe_jaguar_walrus','Giraffe, Jaguar, Walrus'],['unicorn_umbrella_bird_vole','Unicorn, Umbrella Bird, Vole'],['quail_ox_butterfly','Quail, Ox, Butterfly'],['yak_zebra','Yak, Zebra']]
-  const alphaSkills: [string, string][] = [['letter_recognition','Letter Recognition'],['sounding_of_letter','Sounding of Letter'],['letter_formation','Letter Formation'],['blending_of_sounds','Blending of Sounds'],['physical_development','Physical Development'],['bible_memorization','Bible Memorization']]
-  const alphabetHtml = hasAlpha ? `
+  const isRR = (data.className || '').toUpperCase().replace(/\s+/g, '').includes('RR')
+  const isGrade1 = (data.className || '').includes('Grade 1')
+  const rrLessons: [string, string][] = [['antelope','Antelope'],['mule','Mule'],['sunfish','Sunfish'],['fox','Fox'],['rabbit','Rabbit'],['elephant','Elephant'],['buffalo','Buffalo'],['nightingale','Nightingale'],['goldfish','Goldfish'],['tiger','Tiger'],['peacock','Peacock'],['inchworm','Inchworm'],['duck','Duck'],['hippopotamus','Hippopotamus'],['ostrich','Ostrich'],['lizard','Lizard'],['kangaroo','Kangaroo'],['cockatoo','Cockatoo'],['jaguar','Jaguar'],['walrus','Walrus'],['umbrella_bird','Umbrella Bird'],['vole','Vole'],['quail','Quail'],['ox','Ox'],['yak','Yak'],['zebra','Zebra'],['ape','Ape'],['emu','Emu'],['gerbil','Gerbil'],['ibex','Ibex'],['okapi','Okapi'],['civet','Civet'],['unicorn','Unicorn'],['butterfly','Butterfly'],['armadillo','Armadillo'],['review','Review']]
+  const rrSkills: [string, string][] = [['sound_recognition','Sound Recognition'],['auditory_comprehension','Auditory Comprehension'],['oral_work','Oral Work'],['physical_development','Physical Development']]
+  const grade1Lessons: [string, string][] = [['ape_antelope_armadillo','Ape, Antelope, Armadillo'],['mule_sunfish_fox','Mule, Sunfish, Fox'],['robin_emu_elephant','Robin, Emu, Elephant'],['buffalo_nightingale_gerbil','Buffalo, Nightingale, Gerbil'],['panther_tiger_peacock','Panther, Tiger, Peacock'],['ibex_inchworm_duck','Ibex, Inchworm, Duck'],['hippopotamus_okapi_ostrich','Hippopotamus, Okapi, Ostrich'],['lizard_kangaroo_cockatoo','Lizard, Kangaroo, Cockatoo'],['giraffe_jaguar_walrus','Giraffe, Jaguar, Walrus'],['unicorn_umbrella_bird_vole','Unicorn, Umbrella Bird, Vole'],['quail_ox_butterfly','Quail, Ox, Butterfly'],['yak_zebra','Yak, Zebra']]
+  const grade1Skills: [string, string][] = [['letter_recognition','Letter Recognition'],['sounding_of_letter','Sounding of Letter'],['letter_formation','Letter Formation'],['blending_of_sounds','Blending of Sounds'],['physical_development','Physical Development'],['bible_memorization','Bible Memorization']]
+  const alphaLessons = isRR ? rrLessons : grade1Lessons
+  const alphaSkills = isRR ? rrSkills : grade1Skills
+  const alphabetHtml = hasAlpha && (isRR || isGrade1) ? `
     <section class="card">
-      <div class="cardHead">ALPHABET PROGRESS</div>
+      <div class="cardHead">${isRR ? 'READING PROGRESS' : 'ALPHABET PROGRESS'}</div>
       <table class="alphaTable">
         <tr><th class="left">Lesson</th>${alphaSkills.map(([, l]) => `<th>${l}</th>`).join('')}</tr>
         ${alphaLessons.map(([lk, ll]) => `<tr><td class="left strong">${ll}</td>${alphaSkills.map(([sk]) => `<td class="rating">${esc(alpha[lk + '__' + sk] || '-')}</td>`).join('')}</tr>`).join('')}
@@ -123,11 +133,11 @@ export function printAceReportCard(data: AceReportData) {
     ? `<img src="${esc(data.passportUrl)}" class="passport" />`
     : `<div class="passportFallback">PASSPORT</div>`
 
-  const html = `<!DOCTYPE html><html><head><meta charset="utf-8"><title>ACE Progress Report</title>
+  const html = `<!DOCTYPE html><html><head><meta charset="utf-8"><title>${esc((data.studentName || 'Student').replace(/\s+/g, '_'))}_ACE_Report</title>
   <style>
-    @page { size: A4; margin: 9mm; }
+    @page { size: A4; margin: 0; }
     * { box-sizing: border-box; }
-    body { font-family: Arial, Helvetica, sans-serif; color: #1e293b; margin: 0; }
+    body { font-family: Arial, Helvetica, sans-serif; color: #1e293b; margin: 0; padding: 9mm; position: relative; } .watermark { position: fixed; inset: 0; display: flex; align-items: center; justify-content: center; z-index: 0; pointer-events: none; } .watermark img { width: 62%; max-height: 62%; object-fit: contain; opacity: .07; } .page { position: relative; z-index: 1; }
     .page { width: 100%; }
     .header { display: flex; align-items: center; gap: 14px; border-bottom: 3px solid ${brand}; padding-bottom: 10px; }
     .logo { width: 72px; height: 72px; object-fit: contain; }
@@ -149,13 +159,13 @@ export function printAceReportCard(data: AceReportData) {
     .summaryLabel { font-size: 8px; font-weight: 700; letter-spacing: 1px; color: ${grey}; text-transform: uppercase; }
     .card { border: 1px solid ${border}; border-radius: 10px; overflow: hidden; margin-bottom: 10px; page-break-inside: avoid; }
     .cardHead { background: ${brand}; color: #fff; text-align: center; font-size: 11px; font-weight: 700; letter-spacing: 2px; padding: 7px; }
-    table { width: 100%; border-collapse: collapse; }
-    th { background: ${light}; color: ${brand}; font-size: 9px; letter-spacing: .6px; padding: 6px 4px; border-bottom: 1px solid ${border}; }
-    td { font-size: 11px; text-align: center; padding: 6px 4px; border-bottom: 1px solid #e2e8f0; }
-    .subject { text-align: left; font-weight: 700; padding-left: 10px; }
+    table { width: 100%; border-collapse: collapse; table-layout: fixed; }
+    th { background: ${light}; color: ${brand}; font-size: 8px; letter-spacing: .3px; padding: 5px 2px; border-bottom: 1px solid ${border}; }
+    td { font-size: 10px; text-align: center; padding: 5px 2px; border-bottom: 1px solid #e2e8f0; overflow-wrap: anywhere; }
+    .subject { text-align: left; font-weight: 700; padding-left: 8px; width: 18%; }
     .subNote { font-size: 8px; font-weight: 400; color: ${grey}; }
     .paceNo { font-size: 8px; color: ${grey}; }
-    .paceScore { font-size: 13px; font-weight: 800; }
+    .paceScore { font-size: 11px; font-weight: 800; }
     .empty { color: #cbd5e1; }
     .total { font-weight: 800; color: ${accent}; font-size: 13px; }
     .avg { font-weight: 800; color: ${brand}; font-size: 13px; }
@@ -186,13 +196,15 @@ export function printAceReportCard(data: AceReportData) {
     .bottomLine { display: flex; justify-content: space-between; margin-top: 12px; font-size: 8px; color: ${grey}; }
     .powered { text-align: center; flex: 1; }
     .powered strong { color: ${brand}; }
-  </style></head><body><div class="page">
+  </style></head><body>${data.schoolLogo ? `<div class="watermark"><img src="${esc(data.schoolLogo)}" /></div>` : ''}<div class="page">
     <div class="header">
       ${logoHtml}
       <div class="schoolInfo">
         <div class="schoolName">${esc(data.schoolName)}</div>
         ${data.schoolMotto ? `<div class="motto">${esc(data.schoolMotto)}</div>` : ''}
         ${data.schoolAddress ? `<div class="address">${esc(data.schoolAddress)}</div>` : ''}
+        ${(data.schoolPhone || data.schoolEmail) ? `<div class="address">${esc([data.schoolPhone, data.schoolEmail].filter(Boolean).join(' | '))}</div>` : ''}
+        ${(data.schoolPhone || data.schoolEmail) ? `<div class="address">${esc([data.schoolPhone, data.schoolEmail].filter(Boolean).join(' | '))}</div>` : ''}
         <div class="reportTitle">ACE PROGRESS REPORT</div>
       </div>
       ${passportHtml}
@@ -262,8 +274,7 @@ export function printAceReportCard(data: AceReportData) {
 
     <div class="bottomLine">
       <div>Generated on ${new Date().toLocaleString()}</div>
-      <div class="powered">Powered by <strong>Dutycall Media</strong></div>
-      <div>${esc(data.schoolName)}</div>
+      
     </div>
   </div></body></html>`
 

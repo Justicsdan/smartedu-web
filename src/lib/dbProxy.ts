@@ -6,9 +6,10 @@
 // 4. Auto-injects student_id filter for student role
 // 5. Strips sensitive columns (pin, password, admin_password)
 
-const SUPABASE_URL = 'https://tcjsmkhmfjigutfhjtem.supabase.co'
-const ANON_KEY = 'sb_publishable_zWDvjhEldcV8eutnlRypGA_LGpOUhkg'
-const PROXY_URL = SUPABASE_URL + '/functions/v1/db-proxy'
+import { apiConfig } from './apiConfig'
+
+const ANON_KEY = apiConfig.anonKey
+const PROXY_URL = apiConfig.proxyUrl
 
 interface Filter {
   column: string
@@ -284,7 +285,7 @@ class DbProxyClient {
   // Returns: { token, user }
   async login(role: string, username: string, password: string): Promise<{ token: string; user: any } | { error: string }> {
     try {
-      const res = await fetch(SUPABASE_URL + '/functions/v1/auth', {
+      const res = await fetch(apiConfig.authUrl, {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
