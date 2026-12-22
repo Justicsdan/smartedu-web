@@ -179,6 +179,7 @@ function roleOf(payload: JwtPayload): Role {
   return role;
 }
 function stripSensitive(data: unknown): unknown {
+  if (data instanceof Date) return data.toISOString();
   if (Array.isArray(data)) return data.map(stripSensitive);
   if (isRecord(data)) {
     const out: Row = {};
