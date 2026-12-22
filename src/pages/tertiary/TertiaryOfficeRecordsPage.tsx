@@ -29,6 +29,83 @@ const CONFIG: Record<string, { title: string; hint: string; fields: Field[]; sta
 }
 const DEFAULT = CONFIG.student_affairs
 
+
+function LibraryAttendance({ schoolId, user, records, reload }: any) {
+  const [students, setStudents] = useState<any[]>([])
+  const [query, setQuery] = useState('')
+  const [busy, setBusy] = useState('')
+  const [msg, setMsg] = useState('')
+  useEffect(() => {
+    if (!schoolId) return
+    Promise.all([
+      dbProxy.from('students').select('id, first_name, last_name, middle_name, admission_no').eq('school_id', schoolId).order('first_name'),
+      dbProxy.from('uni_profiles').select('student_id, matric_number, current_level, department').eq('school_id', schoolId),
+    ]).then(([stu, prof]: any[]) => {
+      const map = new Map((prof.data || []).map((x: any) => [x.student_id, x]))
+      setStudents((stu.data || []).map((x: any) => ({ ...x, matric: map.get(x.id)?.matric_number || x.admission_no || '', level: map.get(x.id)?.current_level || '', department: map.get(x.id)?.department || '' })))
+    })
+  }, [schoolId])
+  const visits = records.filter((r: any) => r.meta?.type === 'library_visit')
+  const openVisit = (studentId: string) => visits.find((r: any) => r.meta?.student_id === studentId && r.status === 'in_library')
+  const today = new Date().toLocaleDateString('en-CA')
+  const todayVisits = visits.filter((r: any) => r.meta?.date === today)
+  const inside = visits.filter((r: any) => r.status === 'in_library')
+  const results = query.trim() ? students.filter((x: any) => `${x.first_name} ${x.middle_name || ''} ${x.last_name} ${x.matric}`.toLowerCase().includes(query.toLowerCase())).slice(0, 8) : []
+  const fmt = (iso?: string) => iso ? new Date(iso).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : ''
+  const duration = (r: any) => {
+    if (!r.meta?.sign_in || !r.meta?.sign_out) return ''
+    const mins = Math.max(0, Math.round((new Date(r.meta.sign_out).getTime() - new Date(r.meta.sign_in).getTime()) / 60000))
+    return mins >= 60 ? `${Math.floor(mins / 60)}h ${mins % 60}m` : `${mins}m`
+  }
+  const toggle = async (student: any) => {
+    const open = openVisit(student.id)
+    setBusy(student.id); setMsg('')
+    const now = new Date().toISOString()
+    const name = `${student.first_name} ${student.last_name}`.trim()
+    if (open) {
+      const mins = Math.max(0, Math.round((Date.now() - new Date(open.meta.sign_in).getTime()) / 60000))
+      const { error } = await dbProxy.from('uni_office_records').update({ status: 'signed_out', details: `Signed in ${fmt(open.meta.sign_in)} · Signed out ${fmt(now)} · ${mins} minutes`, meta: { ...open.meta, sign_out: now } }).eq('id', open.id)
+      setMsg(error ? error.message : `${name} signed out at ${fmt(now)}`)
+    } else {
+      const { error } = await dbProxy.from('uni_office_records').insert({ school_id: schoolId, office: 'librarian', student_name: name, reference: student.matric || null, details: `Signed in ${fmt(now)}`, status: 'in_library', meta: { type: 'library_visit', student_id: student.id, sign_in: now, date: today, level: String(student.level || ''), department: student.department || '' }, created_by: user?.id || null })
+      setMsg(error ? error.message : `${name} signed in at ${fmt(now)}`)
+    }
+    setBusy(''); reload()
+  }
+  const row = (student: any) => {
+    const open = openVisit(student.id)
+    return (
+      <label key={student.id} className="flex items-center gap-3 p-3 rounded-xl border border-slate-200 bg-white cursor-pointer hover:border-violet-300">
+        <input type="checkbox" checked={Boolean(open)} disabled={busy === student.id} onChange={() => toggle(student)} className="w-5 h-5 accent-violet-600" />
+        <span className="flex-1 min-w-0">
+          <span className="block font-semibold text-slate-900 text-sm">{student.first_name} {student.last_name}</span>
+          <span className="block text-xs text-slate-500">{student.matric}{student.level ? ` · ${student.level}L` : ''}{student.department ? ` · ${student.department}` : ''}</span>
+        </span>
+        <span className={`text-xs font-bold ${open ? 'text-emerald-600' : 'text-slate-400'}`}>{busy === student.id ? 'Saving...' : open ? `IN since ${fmt(open.meta.sign_in)}` : 'Tick to sign in'}</span>
+      </label>
+    )
+  }
+  return (
+    <section className="bg-violet-50/60 rounded-2xl border border-violet-200 p-4 space-y-4">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <div><h2 className="font-bold text-slate-900">Library Sign In and Out</h2>
+        <p className="text-xs text-slate-500">Search student, tick to sign in. Untick when leaving. Time records automatically.</p></div>
+        <span className="px-3 py-1 rounded-full bg-emerald-100 text-emerald-700 text-xs font-bold">{inside.length} currently inside</span>
+      </div>
+      <input value={query} onChange={e => setQuery(e.target.value)} placeholder="Search student name or matric number" className="w-full px-3 py-2.5 rounded-xl border border-slate-200 text-sm bg-white" />
+      {msg && <p className="text-sm font-semibold text-violet-700">{msg}</p>}
+      {query.trim() && <div className="space-y-2">{results.length ? results.map(row) : <p className="text-sm text-slate-500">No student found.</p>}</div>}
+      {inside.length > 0 && <div className="space-y-2"><h3 className="text-xs font-bold uppercase tracking-wider text-slate-600">Currently inside, untick to sign out</h3>
+        {inside.map((r: any) => { const stu = students.find((x: any) => x.id === r.meta.student_id) || { id: r.meta.student_id, first_name: r.student_name, last_name: '', matric: r.reference || '' }; return row(stu) })}
+      </div>}
+      {todayVisits.length > 0 && <div className="bg-white rounded-xl border border-slate-200 divide-y divide-slate-100">
+        <p className="px-3 py-2 text-xs font-bold uppercase tracking-wider text-slate-600">Today</p>
+        {todayVisits.map((r: any) => <div key={r.id} className="px-3 py-2 flex flex-wrap gap-x-3 text-sm"><span className="font-semibold text-slate-900">{r.student_name}</span><span className="text-slate-500">{r.reference || ''}</span><span className="text-emerald-600 font-semibold">In {fmt(r.meta.sign_in)}</span><span className="text-red-500 font-semibold">{r.meta.sign_out ? `Out ${fmt(r.meta.sign_out)}` : 'Still inside'}</span>{duration(r) && <span className="text-slate-500">{duration(r)}</span>}</div>)}
+      </div>}
+    </section>
+  )
+}
+
 export default function TertiaryOfficeRecordsPage() {
   const { user } = useAuth() as { user: any }
   const schoolId = user?.school_id || user?.schoolId || (user?.role === 'school_admin' ? user?.id : '') || ''
@@ -74,7 +151,8 @@ export default function TertiaryOfficeRecordsPage() {
   const changeStatus = async (id: string, next: string) => {
     await dbProxy.from('uni_office_records').update({ status: next }).eq('id', id); load()
   }
-  const filtered = useMemo(() => records.filter(r => !search || JSON.stringify(r).toLowerCase().includes(search.toLowerCase())), [records, search])
+  const borrowingRecords = records.filter(r => r.meta?.type !== 'library_visit')
+  const filtered = useMemo(() => borrowingRecords.filter(r => !search || JSON.stringify(r).toLowerCase().includes(search.toLowerCase())), [borrowingRecords, search])
   const isOverdue = (r: any) => office === 'librarian' && r.status === 'borrowed' && r.meta?.due_date && new Date(r.meta.due_date) < new Date(new Date().toDateString())
 
   return (
@@ -84,9 +162,10 @@ export default function TertiaryOfficeRecordsPage() {
       {isAdmin && <select value={adminOffice} onChange={e => setAdminOffice(e.target.value)} className="px-3 py-2.5 rounded-xl border border-slate-200 text-sm bg-white capitalize">
         {Object.keys(CONFIG).map(o => <option key={o} value={o}>{CONFIG[o].title}</option>)}
       </select>}
+      {office === 'librarian' && <LibraryAttendance schoolId={schoolId} user={user} records={records} reload={load} />}
       <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-        <div className="bg-white rounded-2xl border border-slate-200 p-4"><p className="text-2xl font-bold">{records.length}</p><p className="text-xs text-slate-500">Total records</p></div>
-        {cfg.statuses.slice(0,3).map(s => <div key={s} className="bg-white rounded-2xl border border-slate-200 p-4"><p className="text-2xl font-bold">{records.filter(r => r.status === s).length}</p><p className="text-xs text-slate-500 capitalize">{s.replace(/_/g,' ')}</p></div>)}
+        <div className="bg-white rounded-2xl border border-slate-200 p-4"><p className="text-2xl font-bold">{borrowingRecords.length}</p><p className="text-xs text-slate-500">Total records</p></div>
+        {cfg.statuses.slice(0,3).map(s => <div key={s} className="bg-white rounded-2xl border border-slate-200 p-4"><p className="text-2xl font-bold">{borrowingRecords.filter(r => r.status === s).length}</p><p className="text-xs text-slate-500 capitalize">{s.replace(/_/g,' ')}</p></div>)}
       </div>
       {error && <div className="p-3 rounded-xl bg-red-50 border border-red-200 text-sm text-red-700">{error}</div>}
       <form onSubmit={save} className="bg-white rounded-2xl border border-slate-200 p-4 space-y-3">
