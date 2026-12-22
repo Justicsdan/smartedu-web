@@ -15,6 +15,20 @@ const DEFAULTS: Record<string, { grading_scale: string; program_type: string; ce
   ijmb: { grading_scale: 'ijmb_points', program_type: 'ijmb', certification_name: 'IJMB', max_level: 100 },
 }
 
+
+const COUNTRIES: [string, string][] = [
+  ['Nigeria','Africa/Lagos'],['Ghana','Africa/Accra'],['Kenya','Africa/Nairobi'],
+  ['South Africa','Africa/Johannesburg'],['Egypt','Africa/Cairo'],['Ethiopia','Africa/Addis_Ababa'],
+  ['Tanzania','Africa/Dar_es_Salaam'],['Uganda','Africa/Kampala'],['Cameroon','Africa/Douala'],
+  ['Ivory Coast','Africa/Abidjan'],['Senegal','Africa/Dakar'],['Zambia','Africa/Lusaka'],
+  ['Zimbabwe','Africa/Harare'],['Rwanda','Africa/Kigali'],['United Kingdom','Europe/London'],
+  ['Ireland','Europe/Dublin'],['Germany','Europe/Berlin'],['France','Europe/Paris'],
+  ['United States','America/New_York'],['Canada','America/Toronto'],['India','Asia/Kolkata'],
+  ['Pakistan','Asia/Karachi'],['Bangladesh','Asia/Dhaka'],['United Arab Emirates','Asia/Dubai'],
+  ['Saudi Arabia','Asia/Riyadh'],['China','Asia/Shanghai'],['Australia','Australia/Sydney'],
+]
+const TIMEZONES: string[] = ((Intl as any).supportedValuesOf?.('timeZone') as string[] | undefined) || COUNTRIES.map(c => c[1])
+
 export default function TertiarySettingsPage() {
   const { user } = useAuth() as { user: any }
   const schoolId = user?.school_id || user?.schoolId || user?.id || ''
@@ -30,31 +44,43 @@ export default function TertiarySettingsPage() {
     program_type: 'bachelors',
     certification_name: 'B.Sc',
     max_level: 500,
+    location: '',
+    country: 'Nigeria',
+    timezone: 'Africa/Lagos',
   })
+  const [schoolSettingsId, setSchoolSettingsId] = useState<string | null>(null)
 
   const load = useCallback(async () => {
     if (!schoolId) { setError('No school ID'); setLoading(false); return }
     setLoading(true); setError('')
     try {
-      const [schoolRes, setRes] = await Promise.all([
-        dbProxy.from('schools').select('name, school_type').eq('id', schoolId),
+      const [schoolRes, setRes, tzRes] = await Promise.all([
+        dbProxy.from('schools').select('name, school_type, location').eq('id', schoolId),
         dbProxy.from('higher_institution_settings').select('*').eq('school_id', schoolId),
+        dbProxy.from('school_settings').select('id, timezone').eq('school_id', schoolId),
       ])
+      const tzRow = (tzRes.data || [])[0]
+      setSchoolSettingsId(tzRow?.id || null)
       const s = (schoolRes.data || [])[0]
       setSchoolName(s?.name || '—')
       setSchoolType(s?.school_type || 'university')
       const existing = (setRes.data || [])[0]
       setSettings(existing)
+      const loc = s?.location || ''
+      const found = COUNTRIES.find(([name]) => loc.toLowerCase().includes(name.toLowerCase()))
+      const place = { location: loc, country: found?.[0] || 'Nigeria', timezone: (tzRow?.timezone && tzRow.timezone !== 'UTC') ? tzRow.timezone : (found?.[1] || 'Africa/Lagos') }
       if (existing) {
-        setForm({
+        setForm(f => ({ ...f, ...place,
           grading_scale: existing.grading_scale || 'university_5.0',
           program_type: existing.program_type || 'bachelors',
           certification_name: existing.certification_name || 'B.Sc',
           max_level: existing.max_level || 500,
-        })
+        }))
       } else if (s?.school_type && DEFAULTS[s.school_type]) {
         const d = DEFAULTS[s.school_type]
-        setForm({ grading_scale: d.grading_scale, program_type: d.program_type, certification_name: d.certification_name, max_level: d.max_level })
+        setForm(f => ({ ...f, ...place, grading_scale: d.grading_scale, program_type: d.program_type, certification_name: d.certification_name, max_level: d.max_level }))
+      } else {
+        setForm(f => ({ ...f, ...place }))
       }
     } catch (e: any) {
       setError(e?.message || 'Failed to load')
@@ -86,7 +112,18 @@ export default function TertiarySettingsPage() {
         })
         if (error) throw error
       }
-      setSuccess('Settings saved')
+      const locText = form.location.trim()
+      const fullLocation = locText.toLowerCase().includes(form.country.toLowerCase()) ? locText : [locText, form.country].filter(Boolean).join(', ')
+      const { error: locError } = await dbProxy.from('schools').update({ location: fullLocation }).eq('id', schoolId)
+      if (locError) throw locError
+      if (schoolSettingsId) {
+        const { error: tzError } = await dbProxy.from('school_settings').update({ timezone: form.timezone }).eq('id', schoolSettingsId)
+        if (tzError) throw tzError
+      } else {
+        const { error: tzError } = await dbProxy.from('school_settings').insert({ school_id: schoolId, timezone: form.timezone, locale: 'en' })
+        if (tzError) throw tzError
+      }
+      setSuccess('Settings saved. School time zone: ' + form.timezone)
       load()
     } catch (e: any) {
       setError(e?.message || 'Save failed')
@@ -147,6 +184,29 @@ export default function TertiarySettingsPage() {
           <div>
             <p className="text-base font-bold text-slate-900 tracking-tight">Institution Type</p>
             <p className="text-[11px] text-slate-500 capitalize">{(schoolType || '—').replace(/_/g, ' ')} · {schoolName}</p>
+          </div>
+        </div>
+
+        <div className="grid sm:grid-cols-3 gap-4">
+          <div>
+            <label className="block text-xs font-semibold text-slate-600 mb-1.5 uppercase tracking-wider">Location</label>
+            <input value={form.location} onChange={e => setForm({ ...form, location: e.target.value })} placeholder="City, Country"
+              className="w-full px-3 py-2.5 border border-slate-200 rounded-lg text-sm text-slate-900 focus:border-violet-500 focus:ring-2 focus:ring-violet-100 outline-none transition" />
+          </div>
+          <div>
+            <label className="block text-xs font-semibold text-slate-600 mb-1.5 uppercase tracking-wider">Country</label>
+            <select value={form.country} onChange={e => { const c = COUNTRIES.find(x => x[0] === e.target.value); setForm({ ...form, country: e.target.value, timezone: c ? c[1] : form.timezone }) }}
+              className="w-full px-3 py-2.5 border border-slate-200 rounded-lg text-sm text-slate-900 focus:border-violet-500 focus:ring-2 focus:ring-violet-100 outline-none transition">
+              {COUNTRIES.map(([name]) => <option key={name} value={name}>{name}</option>)}
+            </select>
+          </div>
+          <div>
+            <label className="block text-xs font-semibold text-slate-600 mb-1.5 uppercase tracking-wider">Time Zone</label>
+            <select value={form.timezone} onChange={e => setForm({ ...form, timezone: e.target.value })}
+              className="w-full px-3 py-2.5 border border-slate-200 rounded-lg text-sm text-slate-900 focus:border-violet-500 focus:ring-2 focus:ring-violet-100 outline-none transition">
+              {TIMEZONES.map(tz => <option key={tz} value={tz}>{tz}</option>)}
+            </select>
+            <p className="text- text-slate-500 mt-1">School time now: {new Intl.DateTimeFormat([], { hour: '2-digit', minute: '2-digit', hour12: true, timeZone: form.timezone }).format(new Date())}</p>
           </div>
         </div>
 
