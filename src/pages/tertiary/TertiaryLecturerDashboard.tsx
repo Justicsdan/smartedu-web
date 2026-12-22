@@ -68,8 +68,20 @@ const OFFICE_ACTIONS: Record<string, any[]> = {
   admission_officer: [{ title: 'Students', description: 'Admitted student records.', path: '/dashboard/tertiary/admin/students', icon: Users }, { title: 'Enrollments', description: 'Course enrollments.', path: '/dashboard/tertiary/admin/enrollments', icon: ClipboardList }],
   records_officer: [{ title: 'Students', description: 'Student records.', path: '/dashboard/tertiary/admin/students', icon: Users }, { title: 'Enrollments', description: 'Course enrollments.', path: '/dashboard/tertiary/admin/enrollments', icon: ClipboardList }],
   ict_officer: [{ title: 'Courses', description: 'Course setup support.', path: '/dashboard/tertiary/admin/courses', icon: BookOpen }, { title: 'Settings', description: 'Institution settings.', path: '/dashboard/tertiary/admin/settings', icon: ClipboardList }],
+  hod: [{ title: 'Department Results', description: 'Review department result entry.', path: '/dashboard/tertiary/admin/results', icon: FileText }, { title: 'Broadsheet', description: 'Department broadsheet.', path: '/dashboard/tertiary/admin/broadsheet', icon: ClipboardList }, { title: 'Department Courses', description: 'Courses in your department.', path: '/dashboard/tertiary/admin/courses', icon: BookOpen }, { title: 'Students', description: 'Department students.', path: '/dashboard/tertiary/admin/students', icon: Users }],
+  dean: [{ title: 'Faculty Results', description: 'Review faculty results.', path: '/dashboard/tertiary/admin/results', icon: FileText }, { title: 'Publish Results', description: 'Publish faculty results.', path: '/dashboard/tertiary/admin/publish', icon: ClipboardCheck }, { title: 'Broadsheet', description: 'Faculty broadsheet.', path: '/dashboard/tertiary/admin/broadsheet', icon: ClipboardList }, { title: 'Students', description: 'Faculty students.', path: '/dashboard/tertiary/admin/students', icon: Users }],
+  provost: [{ title: 'Approvals', description: 'Institution approvals and oversight.', path: '/dashboard/tertiary/office-records', icon: ClipboardCheck }, { title: 'Students', description: 'Institution students.', path: '/dashboard/tertiary/admin/students', icon: Users }, { title: 'Staff and Offices', description: 'Staff offices overview.', path: '/dashboard/tertiary/admin/teachers', icon: Users }, { title: 'Fees', description: 'Institution fees overview.', path: '/dashboard/tertiary/admin/fees', icon: FileText }],
+  project_supervisor: [{ title: 'Project Records', description: 'Supervision and project milestones.', path: '/dashboard/tertiary/office-records', icon: ClipboardList }, { title: 'Results Entry', description: 'Record project scores.', path: '/dashboard/tertiary/lecturer/results', icon: FileText }, { title: 'Students', description: 'Supervised students.', path: '/dashboard/tertiary/admin/students', icon: Users }],
+  hostel_officer: [{ title: 'Hostel Records', description: 'Allocations and hostel issues.', path: '/dashboard/tertiary/office-records', icon: ClipboardList }, { title: 'Students', description: 'Resident student records.', path: '/dashboard/tertiary/admin/students', icon: Users }, { title: 'Announcements', description: 'Hostel notices.', path: '/dashboard/tertiary/admin/announcements', icon: FileText }],
+  librarian: [{ title: 'Library Records', description: 'Loans, returns and fines.', path: '/dashboard/tertiary/office-records', icon: BookOpen }, { title: 'Students', description: 'Borrower records.', path: '/dashboard/tertiary/admin/students', icon: Users }, { title: 'Announcements', description: 'Library notices.', path: '/dashboard/tertiary/admin/announcements', icon: FileText }],
+  clinic_officer: [{ title: 'Clinic Records', description: 'Visits and referrals.', path: '/dashboard/tertiary/office-records', icon: ClipboardList }, { title: 'Students', description: 'Patient student records.', path: '/dashboard/tertiary/admin/students', icon: Users }, { title: 'Announcements', description: 'Health notices.', path: '/dashboard/tertiary/admin/announcements', icon: FileText }],
+  payroll_officer: [{ title: 'Payroll Records', description: 'Salary and allowance records.', path: '/dashboard/tertiary/office-records', icon: FileText }, { title: 'Fees', description: 'Finance overview.', path: '/dashboard/tertiary/admin/fees', icon: ClipboardList }, { title: 'Staff', description: 'Staff payroll list.', path: '/dashboard/tertiary/admin/teachers', icon: Users }],
+  transcript_officer: [{ title: 'Transcripts', description: 'Generate student transcripts.', path: '/dashboard/tertiary/transcript', icon: FileText }, { title: 'Transcript Records', description: 'Requests and collection.', path: '/dashboard/tertiary/office-records', icon: ClipboardList }, { title: 'Students', description: 'Student records.', path: '/dashboard/tertiary/admin/students', icon: Users }, { title: 'Credentials', description: 'Staff and student credentials.', path: '/dashboard/tertiary/credentials', icon: ClipboardCheck }],
+  student_affairs: [{ title: 'Student Affairs Records', description: 'Welfare, discipline and clearance.', path: '/dashboard/tertiary/office-records', icon: ClipboardList }, { title: 'Students', description: 'Student records.', path: '/dashboard/tertiary/admin/students', icon: Users }, { title: 'Announcements', description: 'Student notices.', path: '/dashboard/tertiary/admin/announcements', icon: FileText }],
 }
-const RECORD_OFFICES = ['hostel_officer','librarian','clinic_officer','payroll_officer','transcript_officer','student_affairs']
+const TEACHING_OFFICES = ['lecturer','hod','dean','project_supervisor']
+const OFFICE_SUBTITLE: Record<string,string> = { lecturer:'Your assigned courses, results and live lectures.', hod:'Department oversight: results, broadsheet and courses.', dean:'Faculty oversight: results, publishing and broadsheet.', provost:'Institution oversight and approvals.', exam_officer:'Result entry, publishing and broadsheet control.', project_supervisor:'Project supervision and milestones.', admission_officer:'Admissions and new student records.', records_officer:'Student records and enrolments.', transcript_officer:'Transcripts and academic records.', bursar:'Fees, payments and finance oversight.', accountant:'Payments and student fee records.', payroll_officer:'Staff payroll records.', student_affairs:'Student welfare and affairs.', hostel_officer:'Hostel allocation and residents.', librarian:'Library loans and returns.', clinic_officer:'Clinic visits and referrals.', ict_officer:'Courses, exams and system settings.' }
+
 
 export default function TertiaryLecturerDashboard() {
   const { user } = useAuth() as { user: any }
@@ -118,7 +130,7 @@ export default function TertiaryLecturerDashboard() {
       setFilteredByLecturer(Boolean(lecturerId && hasAssignmentField && ['lecturer','project_supervisor'].includes(user?.office || 'lecturer')))
       setEnrollments(activeEnrollments)
     } catch (err: any) {
-      setError(err?.message || 'Failed to load lecturer dashboard.')
+      setError(err?.message || 'Failed to load your office dashboard.')
     } finally {
       setLoading(false)
     }
@@ -137,14 +149,17 @@ export default function TertiaryLecturerDashboard() {
   const displayName =
     [user?.first_name, user?.last_name].filter(Boolean).join(' ').trim() ||
     user?.name ||
-    'Lecturer'
+    'Staff'
+
+  const office = String(user?.office || 'lecturer')
+  const isTeaching = TEACHING_OFFICES.includes(office)
 
   if (loading) {
     return (
       <div className="flex items-center justify-center min-h-[60vh] bg-gradient-to-br from-slate-50 via-white to-violet-50/30">
         <div className="flex flex-col items-center gap-3">
           <div className="w-12 h-12 border-4 border-violet-500 border-t-transparent rounded-full animate-spin" />
-          <span className="text-sm font-semibold text-slate-600">Loading lecturer workspace...</span>
+          <span className="text-sm font-semibold text-slate-600">Loading your office workspace...</span>
         </div>
       </div>
     )
@@ -162,9 +177,7 @@ export default function TertiaryLecturerDashboard() {
             Welcome, {displayName}
           </h1>
           <p className="text-sm text-slate-500 mt-1">
-            {filteredByLecturer
-              ? 'Showing courses assigned to your lecturer account.'
-              : 'Showing institution courses available for teaching and assessment.'}
+            {OFFICE_SUBTITLE[office] || 'Your office workspace.'}
           </p>
         </div>
 
@@ -184,7 +197,7 @@ export default function TertiaryLecturerDashboard() {
         </div>
       )}
 
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
+      {isTeaching && (<div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
         <div className="bg-white rounded-2xl border border-slate-200/70 p-4 shadow-sm">
           <div className="flex items-center justify-between mb-2">
             <span className="text-xs font-semibold uppercase tracking-wider text-slate-500">Courses</span>
@@ -221,12 +234,12 @@ export default function TertiaryLecturerDashboard() {
             )}
           </div>
         </div>
-      </div>
+      </div>)}
 
       <section className="space-y-3">
         <h2 className="text-sm font-bold uppercase tracking-wider text-slate-600">Quick Actions</h2>
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
-          {(OFFICE_ACTIONS[user?.office] || (RECORD_OFFICES.includes(user?.office) ? [{ title: 'Office Records', description: 'Work records for your office.', path: '/dashboard/tertiary/office-records', icon: ClipboardList }, { title: 'Students', description: 'Check student records.', path: '/dashboard/tertiary/admin/students', icon: Users }] : QUICK_ACTIONS)).map((action: any) => {
+          {(OFFICE_ACTIONS[office] || QUICK_ACTIONS).map((action: any) => {
             const Icon = action.icon
             return (
               <Link
@@ -250,7 +263,7 @@ export default function TertiaryLecturerDashboard() {
         </div>
       </section>
 
-      <section className="bg-white rounded-2xl border border-slate-200/70 shadow-sm overflow-hidden">
+      {isTeaching && (<section className="bg-white rounded-2xl border border-slate-200/70 shadow-sm overflow-hidden">
         <div className="px-5 py-4 border-b border-slate-100 flex items-center justify-between">
           <div>
             <h2 className="text-base font-bold text-slate-900">Assigned Courses</h2>
@@ -310,7 +323,7 @@ export default function TertiaryLecturerDashboard() {
             </table>
           </div>
         )}
-      </section>
+      </section>)}
     </div>
   )
 }
