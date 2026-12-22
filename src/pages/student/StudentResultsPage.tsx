@@ -365,14 +365,16 @@ export default function StudentResultsPage() {
       termName: currentTermName,
       termEndDate: (() => {
         const t = terms.find((tr: any) => tr.id === selectedTermId)
-        return t?.term_end_date ? new Date(t.term_end_date).toLocaleDateString() : '—'
+        const d = t?.term_end_date ? new Date(t.term_end_date) : null
+        return d && !isNaN(d.getTime()) ? d.toLocaleDateString() : '—'
       })(),
       nextTermBegins: (() => {
         // Find the next term chronologically
         const current = terms.find((tr: any) => tr.id === selectedTermId)
         if (!current) return '—'
         const next = terms.find((tr: any) => new Date(tr.term_start_date) > new Date(current.term_end_date))
-        return next?.term_start_date ? new Date(next.term_start_date).toLocaleDateString() : '—'
+        const nd = next?.term_start_date ? new Date(next.term_start_date) : null
+        return nd && !isNaN(nd.getTime()) ? nd.toLocaleDateString() : '—'
       })(),
       passportUrl: student?.passport_url || '',
       paceScores: visiblePaceScores.map((p: any) => ({
@@ -429,7 +431,8 @@ export default function StudentResultsPage() {
       sessionName: '',
       termEndDate: (() => {
         const t = terms.find((tr: any) => tr.id === selectedTermId)
-        return t?.term_end_date ? new Date(t.term_end_date).toLocaleDateString() : '—'
+        const d = t?.term_end_date ? new Date(t.term_end_date) : null
+        return d && !isNaN(d.getTime()) ? d.toLocaleDateString() : '—'
       })(),
       nextTermBegins: '—',
       studentName: displayName,

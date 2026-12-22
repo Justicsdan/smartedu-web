@@ -215,8 +215,8 @@ export function printAceReportCard(data: AceReportData) {
       <div class="infoBox"><div class="infoLabel">Class</div><div class="infoValue">${esc(data.className || '-')}</div></div>
       <div class="infoBox"><div class="infoLabel">Session</div><div class="infoValue">${esc(data.sessionName || '-')}</div></div>
       <div class="infoBox"><div class="infoLabel">Term</div><div class="infoValue">${esc(data.termName || '-')}</div></div>
-      <div class="infoBox"><div class="infoLabel">Term Ends</div><div class="infoValue">${esc(data.termEndDate || '-')}</div></div>
-      <div class="infoBox"><div class="infoLabel">Next Term Begins</div><div class="infoValue">${esc(data.nextTermBegins || '-')}</div></div>
+      <div class="infoBox"><div class="infoLabel">Term Ends</div><div class="infoValue">${esc(data.termEndDate && data.termEndDate !== 'Invalid Date' ? data.termEndDate : '-')}</div></div>
+      <div class="infoBox"><div class="infoLabel">Next Term Begins</div><div class="infoValue">${esc(data.nextTermBegins && data.nextTermBegins !== 'Invalid Date' ? data.nextTermBegins : '-')}</div></div>
       <div class="infoBox"><div class="infoLabel">Days in Term / Absent</div><div class="infoValue">${fmt(r?.day_in_term)} / ${fmt(r?.days_absent)}</div></div>
     </div>
 
