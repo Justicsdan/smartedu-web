@@ -1,5 +1,4 @@
 import { useState, useEffect, useCallback } from 'react'
-  const [feeStatus, setFeeStatus] = useState<TertiaryFeeStatus>({ totalBilled: 0, totalPaid: 0, balance: 0, isCleared: true, rrrs: [] })
 import { getTertiaryFeeStatus, type TertiaryFeeStatus } from '../../utils/tertiaryFeeGate'
 import { dbProxy } from '../../lib/dbProxy'
 import { useAuth } from '../../contexts/AuthContext'
@@ -28,6 +27,7 @@ export default function TertiaryEnrollmentsPage() {
   const [selectedSemester, setSelectedSemester] = useState('')
   const [selectedCourse, setSelectedCourse] = useState('')
   const [search, setSearch] = useState('')
+  const [feeStatus, setFeeStatus] = useState<TertiaryFeeStatus>({ totalBilled: 0, totalPaid: 0, balance: 0, isCleared: true, rrrs: [] })
 
   const load = useCallback(async () => {
       const fs = await getTertiaryFeeStatus(studentId, schoolId)
