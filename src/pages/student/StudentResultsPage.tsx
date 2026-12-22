@@ -92,7 +92,7 @@ const RR_SKILLS: [string, string][] = [
   ['physical_development', 'Physical Development'],
 ]
 const ACE_ROW_COLORS = ['#cfe8f7', '#fff3a6', '#f8bbd0']
-const aceRowColor = (i: number) => ACE_ROW_COLORS[Math.floor(i / 3) % 3]
+const aceRowColor = (i: number, isRR = false) => ACE_ROW_COLORS[isRR ? i % 3 : Math.floor(i / 3) % 3]
 const GRADE1_LESSONS: [string, string][] = [
   ['ape', 'Ape'],
   ['antelope', 'Antelope'],
@@ -379,6 +379,7 @@ export default function StudentResultsPage() {
         subject_id: p.subject_id,
         pace_no: p.pace_no,
         pt_score: p.pt_score !== null && p.pt_score !== undefined ? Number(p.pt_score) : null,
+        grade: p.grade || null,
       })),
       subjects: subjects.map((s: any) => ({ id: s.id, name: s.name })),
       report: currentAceReport ? {
@@ -623,7 +624,7 @@ export default function StudentResultsPage() {
                         const scores = bySubject[sid].slice().sort((a: any, b: any) => String(a.pace_no || '').localeCompare(String(b.pace_no || '')))
                         const validPts = scores.filter((s: any) => s.pt_score !== null && s.pt_score !== undefined).map((s: any) => Number(s.pt_score))
                         const total = validPts.length > 0 ? validPts.reduce((a: number, b: number) => a + b, 0) : 0
-                        const totalColor = total < 80 ? 'text-red-700' : 'text-emerald-700'
+                        const totalColor = validPts.length === 0 ? 'text-slate-400' : total < 80 ? 'text-red-700' : 'text-emerald-700'
                         return (
                           <tr key={sid} className={idx % 2 === 0 ? 'bg-white' : 'bg-slate-50/30'}>
                             <td className="px-4 py-3 font-semibold text-slate-900">{name}</td>
@@ -642,11 +643,11 @@ export default function StudentResultsPage() {
                               return (
                                 <Fragment key={i}>
                                   <td className="text-center px-2 py-3 text-slate-600 font-mono text-xs">{sc.pace_no || '—'}</td>
-                                  <td className={`text-center px-2 py-3 font-bold ${pt !== null ? (isPass ? 'text-slate-900' : 'text-red-700') : 'text-slate-300'}`}>{pt !== null ? pt : '—'}</td>
+                                  <td className={`text-center px-2 py-3 font-bold ${sc.grade ? 'text-violet-700' : pt !== null ? (isPass ? 'text-slate-900' : 'text-red-700') : 'text-slate-300'}`}>{sc.grade || (pt !== null ? pt : '—')}</td>
                                 </Fragment>
                               )
                             })}
-                            <td className={`text-center px-3 py-3 font-bold ${totalColor}`}>{total}</td>
+                            <td className={`text-center px-3 py-3 font-bold ${totalColor}`}>{validPts.length ? total : '—'}</td>
                           </tr>
                         )
                       })}
@@ -755,7 +756,7 @@ export default function StudentResultsPage() {
                   </tr></thead>
                   <tbody>
                     {activeLessons.map(([lessonKey, lessonLabel], lessonIndex) => (
-                      <tr key={lessonKey} className="border-t border-slate-100" style={{ backgroundColor: aceRowColor(lessonIndex) }}>
+                      <tr key={lessonKey} className="border-t border-slate-100" style={{ backgroundColor: aceRowColor(lessonIndex, isRR) }}>
                         <td className="p-2 font-medium text-slate-700">{lessonLabel}</td>
                         {activeSkills.map(([skillKey]) => (
                           <td key={skillKey} className="p-2 text-center font-bold text-violet-700">{(currentAceReport.alphabet_progress || {})[lessonKey + '__' + skillKey] || Object.entries(currentAceReport.alphabet_progress || {}).find(([k]) => k.endsWith('__' + skillKey) && ('_' + k.split('__')[0] + '_').includes('_' + lessonKey + '_'))?.[1] || '-'}</td>

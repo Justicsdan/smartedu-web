@@ -35,6 +35,7 @@ export default function AceSubjectChart({ schoolId, sessionId, termId, subjects,
       const tempScores: Record<string, number[]> = {}
       for (const row of data || []) {
         const subId = (row as any).subject_id
+        if ((row as any).pt_score == null) continue
         const pt = Number((row as any).pt_score)
         if (subId && !isNaN(pt)) {
           if (!tempScores[subId]) tempScores[subId] = []

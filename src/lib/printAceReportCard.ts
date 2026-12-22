@@ -15,7 +15,7 @@ export interface AceReportData {
   termEndDate: string
   nextTermBegins: string
   passportUrl: string
-  paceScores: Array<{ subject_id: string; pace_no: string; pt_score: number | null }>
+  paceScores: Array<{ subject_id: string; pace_no: string; pt_score: number | null; grade?: string | null }>
   subjects: Array<{ id: string; name: string }>
   report: {
     reading_wpm?: number | string
@@ -76,20 +76,20 @@ export function printAceReportCard(data: AceReportData) {
     .sort((a, b) => subjectOrder(a.name) - subjectOrder(b.name) || a.name.localeCompare(b.name))
 
   const maxPaces = Math.max(1, ...rows.map(row => row.scores.length))
-  const allScores = rows.flatMap(row => row.scores.map(s => Number(s.pt_score)).filter(n => !isNaN(n)))
+  const allScores = rows.flatMap(row => row.scores.filter(s => s.pt_score != null).map(s => Number(s.pt_score)).filter(n => !isNaN(n)))
   const overallTotal = allScores.reduce((a, b) => a + b, 0)
   const overallAvg = allScores.length ? overallTotal / allScores.length : 0
 
   const paceHead = Array.from({ length: maxPaces }, (_, i) => `<th>P${i + 1}</th>`).join('')
   const paceRows = rows.map(row => {
-    const vals = row.scores.map(s => Number(s.pt_score)).filter(n => !isNaN(n))
+    const vals = row.scores.filter(s => s.pt_score != null).map(s => Number(s.pt_score)).filter(n => !isNaN(n))
     const total = vals.reduce((a, b) => a + b, 0)
     const avg = vals.length ? total / vals.length : 0
     const cells = Array.from({ length: maxPaces }, (_, i) => {
       const s = row.scores[i]
-      return s ? `<td><div class="paceNo">${esc(s.pace_no)}</div><div class="paceScore">${fmt(s.pt_score)}</div></td>` : '<td class="empty">-</td>'
+      return s ? `<td><div class="paceNo">${esc(s.pace_no)}</div><div class="paceScore">${esc(s.grade || fmt(s.pt_score))}</div></td>` : '<td class="empty">-</td>'
     }).join('')
-    return `<tr><td class="subject">${esc(row.name)}<div class="subNote">${row.scores.length} PACEs</div></td>${cells}<td class="total">${fmt(total)}</td><td class="avg">${fmt(avg)}</td></tr>`
+    return `<tr><td class="subject">${esc(row.name)}<div class="subNote">${row.scores.length} PACEs</div></td>${cells}<td class="total">${vals.length ? fmt(total) : '-'}</td><td class="avg">${vals.length ? fmt(avg) : '-'}</td></tr>`
   }).join('')
 
   const habitGroups: [string, [string, string][]][] = [
@@ -119,7 +119,7 @@ export function printAceReportCard(data: AceReportData) {
       <div class="cardHead">${isRR ? 'READING PROGRESS' : 'ALPHABET PROGRESS'}</div>
       <table class="alphaTable">
         <tr><th class="left">Lesson</th>${alphaSkills.map(([, l]) => `<th>${l}</th>`).join('')}</tr>
-        ${alphaLessons.map(([lk, ll], li) => `<tr style="background:${['#cfe8f7','#fff3a6','#f8bbd0'][Math.floor(li / 3) % 3]}"><td class="left strong">${ll}</td>${alphaSkills.map(([sk]) => `<td class="rating">${esc(alpha[lk + '__' + sk] || Object.entries(alpha).find(([k]) => k.endsWith('__' + sk) && ('_' + k.split('__')[0] + '_').includes('_' + lk + '_'))?.[1] || '-')}</td>`).join('')}</tr>`).join('')}
+        ${alphaLessons.map(([lk, ll], li) => `<tr style="background:${['#cfe8f7','#fff3a6','#f8bbd0'][isRR ? li % 3 : Math.floor(li / 3) % 3]}"><td class="left strong">${ll}</td>${alphaSkills.map(([sk]) => `<td class="rating">${esc(alpha[lk + '__' + sk] || Object.entries(alpha).find(([k]) => k.endsWith('__' + sk) && ('_' + k.split('__')[0] + '_').includes('_' + lk + '_'))?.[1] || '-')}</td>`).join('')}</tr>`).join('')}
       </table>
       <div class="alphaFoot">Civics: <strong>${esc([alpha.civics_1, alpha.civics_2, alpha.civics_3].filter(Boolean).join(', ') || '-')}</strong>
       &nbsp; Post Test: <strong>${esc(alpha.post_test_score ? alpha.post_test_score + '%' : '-')}</strong> ${esc(alpha.post_test_date || '')}
@@ -223,8 +223,8 @@ export function printAceReportCard(data: AceReportData) {
 
     <div class="summaryStrip">
       <div class="summaryBox"><div class="summaryValue">${allScores.length}</div><div class="summaryLabel">Total PACEs</div></div>
-      <div class="summaryBox"><div class="summaryValue">${fmt(overallTotal)}</div><div class="summaryLabel">Total Score</div></div>
-      <div class="summaryBox"><div class="summaryValue">${fmt(overallAvg)}</div><div class="summaryLabel">Overall Average</div></div>
+      <div class="summaryBox"><div class="summaryValue">${allScores.length ? fmt(overallTotal) : '-'}</div><div class="summaryLabel">Total Score</div></div>
+      <div class="summaryBox"><div class="summaryValue">${allScores.length ? fmt(overallAvg) : '-'}</div><div class="summaryLabel">Overall Average</div></div>
     </div>
 
     <section class="card">

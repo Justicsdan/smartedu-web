@@ -381,7 +381,7 @@ export default function ReportsPage() {
     ])
     const subjectMap: Record<string, any> = {}; for (const s of subjectsRes.data || []) subjectMap[s.id] = s
     const bySubject: Record<string, { paces: number; students: Set<string>; ptScores: number[] }> = {}
-    for (const p of paceRes.data || []) { if (!bySubject[p.subject_id]) bySubject[p.subject_id] = { paces: 0, students: new Set(), ptScores: [] }; bySubject[p.subject_id].paces++; bySubject[p.subject_id].students.add(p.student_id); bySubject[p.subject_id].ptScores.push(Number(p.pt_score) || 0) }
+    for (const p of paceRes.data || []) { if (!bySubject[p.subject_id]) bySubject[p.subject_id] = { paces: 0, students: new Set(), ptScores: [] }; bySubject[p.subject_id].paces++; bySubject[p.subject_id].students.add(p.student_id); if (p.pt_score != null) bySubject[p.subject_id].ptScores.push(Number(p.pt_score)) }
     setListData(Object.entries(bySubject).map(([sid, info]) => ({ subject_name: subjectMap[sid]?.name || 'Unknown', subject_code: subjectMap[sid]?.code || '', total_paces: info.paces, unique_students: info.students.size, avg_paces_per_student: info.students.size > 0 ? (info.paces / info.students.size).toFixed(1) : '0', avg_pt: info.ptScores.length > 0 ? (info.ptScores.reduce((a, b) => a + b, 0) / info.ptScores.length).toFixed(1) : '0' })))
   }
 

@@ -11,7 +11,8 @@ interface PaceScore {
   student_id: string
   subject_id: string
   pace_no: string
-  pt_score: number
+  pt_score: number | null
+  grade?: string | null
 }
 
 interface StudentLite {
@@ -148,7 +149,7 @@ export default function PaceScoresPage() {
           </div>
           <h1 className="text-2xl sm:text-3xl font-bold tracking-tight bg-gradient-to-r from-slate-900 via-slate-800 to-slate-700 bg-clip-text text-transparent">PACE Scores</h1>
         </div>
-        <p className="text-sm text-slate-500 mt-1">Enter ACE PACE test scores per student per subject</p>
+        <p className="text-sm text-slate-500 mt-1">Enter numeric score or grade E, G, S, N per PACE. Use whichever is on the card.</p>
       </div>
 
       {error && (
@@ -272,7 +273,7 @@ const [scores, setScores] = useState<any[]>(existingScores.map((s, i) => ({ ...s
 const [saving, setSaving] = useState(false)
 const [error, setError] = useState('')
 
-const addRow = (prefillSubjectId = '') => { setScores(prev => [...prev, { _rid: `new-${Date.now()}-${Math.random().toString(36).slice(2,7)}`, id: '', student_id: student.id, subject_id: prefillSubjectId, pace_no: '', pt_score: 0, isNew: true }])
+const addRow = (prefillSubjectId = '') => { setScores(prev => [...prev, { _rid: `new-${Date.now()}-${Math.random().toString(36).slice(2,7)}`, id: '', student_id: student.id, subject_id: prefillSubjectId, pace_no: '', pt_score: '', grade: '', isNew: true }])
 }
 
 const updateRow = (index: number, field: string, value: any) => {
@@ -305,7 +306,7 @@ scores.forEach((item, idx) => {
   groups.get(key)!.items.push({ item, idx })
 })
 return Array.from(groups.values()).map(g => {
-  const valid = g.items.map(({ item }) => Number(item.pt_score)).filter(n => !Number.isNaN(n))
+  const valid = g.items.filter(({ item }) => item.pt_score !== '' && item.pt_score != null).map(({ item }) => Number(item.pt_score)).filter(n => !Number.isNaN(n))
   const total = valid.length > 0 ? valid.reduce((a, b) => a + b, 0) : null
   const avg = valid.length > 0 && total !== null ? total / valid.length : null
   return { ...g, avg, total, validCount: valid.length }
@@ -313,10 +314,10 @@ return Array.from(groups.values()).map(g => {
 }, [scores, subjectNameMap])
 
 const overall = useMemo(() => {
-  const valid = scores.map((x: any) => Number(x.pt_score)).filter((n: number) => !Number.isNaN(n))
+  const valid = scores.filter((x: any) => x.pt_score !== '' && x.pt_score != null).map((x: any) => Number(x.pt_score)).filter((n: number) => !Number.isNaN(n))
   const total = valid.reduce((a: number, b: number) => a + b, 0)
   return {
-    count: valid.length,
+    count: scores.filter((x: any) => x.subject_id && x.pace_no).length,
     total,
     max: valid.length * 100,
     avg: valid.length > 0 ? total / valid.length : null,
@@ -345,7 +346,8 @@ try {
     session_id: sid,
     term_id: tid,
     pace_no: s.pace_no,
-    pt_score: Number(s.pt_score) || 0,
+    pt_score: s.grade ? null : (s.pt_score === '' || s.pt_score == null ? null : Number(s.pt_score)),
+    grade: s.grade || null,
     recorded_by: null,
   }))
 
@@ -437,7 +439,13 @@ return (
                     </div>
                     <div>
                       <label className="block text-[10px] text-slate-500 mb-0.5">Score</label>
-                      <input type="number" value={s.pt_score} onChange={e => updateRow(i, 'pt_score', e.target.value)} className="w-16 px-2 py-1 border border-slate-200 rounded text-sm text-slate-900 focus:border-[#7C3AED] focus:ring-1 focus:ring-violet-100 outline-none transition" />
+                      <input type="number" value={s.pt_score ?? ''} placeholder="85" onChange={e => { updateRow(i, 'pt_score', e.target.value); if (e.target.value) updateRow(i, 'grade', '') }} className="w-16 px-2 py-1 border border-slate-200 rounded text-sm text-slate-900 focus:border-[#7C3AED] focus:ring-1 focus:ring-violet-100 outline-none transition" />
+                    </div>
+                    <div>
+                      <label className="block text- text-slate-500 mb-0.5">Or Grade</label>
+                      <select value={s.grade || ''} onChange={e => { updateRow(i, 'grade', e.target.value); if (e.target.value) updateRow(i, 'pt_score', '') }} className="w-16 px-2 py-1 border border-slate-200 rounded text-sm font-bold text-slate-900 bg-white">
+                        <option value="">-</option><option value="E">E</option><option value="G">G</option><option value="S">S</option><option value="N">N</option>
+                      </select>
                     </div>
                     <button onClick={() => deleteRow(i)} className="text-red-400 hover:text-red-600 mt-4"><Trash2 className="w-4 h-4" /></button>
                   </div>

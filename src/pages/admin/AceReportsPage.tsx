@@ -92,7 +92,7 @@ const RR_SKILLS: [string, string][] = [
 ]
 
 const ACE_ROW_COLORS = ['#cfe8f7', '#fff3a6', '#f8bbd0']
-const aceRowColor = (i: number) => ACE_ROW_COLORS[Math.floor(i / 3) % 3]
+const aceRowColor = (i: number, isRR = false) => ACE_ROW_COLORS[isRR ? i % 3 : Math.floor(i / 3) % 3]
 const GRADE1_LESSONS: [string, string][] = [
   ['ape', 'Ape'],
   ['antelope', 'Antelope'],
@@ -221,17 +221,18 @@ export default function AceReportsPage() {
 
         const { data: paces } = await dbProxy
           .from('ace_pace_scores')
-          .select('id, pt_score, subject_id')
+          .select('id, pt_score, grade, subject_id')
           .eq('student_id', s.id)
           .eq('session_id', activeSid)
           .eq('term_id', activeTid)
         const pList = paces || []
         paceMap[s.id] = pList.length
-        const validScores = pList.map((x: any) => Number(x.pt_score)).filter((n: number) => !Number.isNaN(n))
+        const validScores = pList.filter((x: any) => x.pt_score != null).map((x: any) => Number(x.pt_score)).filter((n: number) => !Number.isNaN(n))
         avgMap[s.id] = validScores.length > 0 ? validScores.reduce((a: number, b: number) => a + b, 0) / validScores.length : null
         totalMap[s.id] = validScores.reduce((a: number, b: number) => a + b, 0)
         const bySubject: Record<string, number[]> = {}
         pList.forEach((x: any) => {
+          if (x.pt_score == null) return
           const n = Number(x.pt_score)
           if (!Number.isNaN(n)) { (bySubject[x.subject_id] = bySubject[x.subject_id] || []).push(n) }
         })
@@ -583,7 +584,7 @@ function AceReportModal({ student, existingReport, paceCount, paceAvg, paceTotal
                 </thead>
                 <tbody>
                   {activeLessons.map(([lessonKey, lessonLabel], lessonIndex) => (
-                    <tr key={lessonKey} className="border-t border-slate-100" style={{ backgroundColor: aceRowColor(lessonIndex) }}>
+                    <tr key={lessonKey} className="border-t border-slate-100" style={{ backgroundColor: aceRowColor(lessonIndex, isRR) }}>
                       <td className="p-1.5 font-medium text-slate-700">{lessonLabel}</td>
                       {activeSkills.map(([skillKey]) => {
                         const field = lessonKey + '__' + skillKey
