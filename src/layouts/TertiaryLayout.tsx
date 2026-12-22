@@ -77,9 +77,10 @@ const OFFICE_PATHS: Record<string, string[]> = {
   librarian: [L, '/dashboard/tertiary/office-records', A+'/students', A+'/announcements'],
   clinic_officer: [L, '/dashboard/tertiary/office-records', A+'/students', A+'/announcements'],
   ict_officer: [L, A+'/courses', A+'/exams', A+'/settings', '/dashboard/tertiary/credentials'],
+  provost: ADMIN_NAV.filter(i=>!i.heading).map(i=>i.path),
   admin: ADMIN_NAV.filter(i=>!i.heading).map(i=>i.path),
 }
-export const STAFF_OFFICES = ['lecturer','hod','dean','exam_officer','project_supervisor','admission_officer','records_officer','transcript_officer','bursar','accountant','payroll_officer','student_affairs','hostel_officer','librarian','clinic_officer','ict_officer','admin']
+export const STAFF_OFFICES = ['lecturer','hod','dean','exam_officer','project_supervisor','admission_officer','records_officer','transcript_officer','bursar','accountant','payroll_officer','student_affairs','hostel_officer','librarian','clinic_officer','ict_officer','provost','admin']
 
 const INSTITUTION_LABELS: Record<string, string> = {
   university: 'University',

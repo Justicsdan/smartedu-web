@@ -20,6 +20,8 @@ const CONFIG: Record<string, { title: string; hint: string; fields: Field[]; sta
     fields: [{key:'student_name',label:'Student name'},{key:'reference',label:'Matric number'},{key:'matter',label:'Matter type'},{key:'details',label:'Details'}] },
   transcript_officer: { title: 'Transcript Requests', hint: 'Transcript requests, payment confirmation and collection.', statuses: ['requested','processing','ready','collected'],
     fields: [{key:'student_name',label:'Student name'},{key:'reference',label:'Matric number'},{key:'destination',label:'Destination institution'},{key:'amount',label:'Amount paid',type:'number'}] },
+  provost: { title: 'Head Office Approvals', hint: 'Approvals and directives from Provost, Vice Chancellor or Rector.', statuses: ['pending','approved','rejected','completed'],
+    fields: [{key:'student_name',label:'Subject or person'},{key:'reference',label:'Reference'},{key:'matter',label:'Matter'},{key:'details',label:'Directive or decision'}] },
   admin: { title: 'HR Records', hint: 'Staff attendance, leave, appraisal and HR matters.', statuses: ['present','absent','on_leave','approved','completed'],
     fields: [{key:'student_name',label:'Staff name'},{key:'reference',label:'Staff ID'},{key:'matter',label:'Matter type'},{key:'date',label:'Date',type:'date'},{key:'details',label:'Details'}] },
   records_officer: { title: 'Records', hint: 'Student file, document verification and records matters.', statuses: ['open','verified','completed','cleared'],
@@ -30,7 +32,7 @@ const DEFAULT = CONFIG.student_affairs
 export default function TertiaryOfficeRecordsPage() {
   const { user } = useAuth() as { user: any }
   const schoolId = user?.school_id || user?.schoolId || (user?.role === 'school_admin' ? user?.id : '') || ''
-  const isAdmin = user?.role === 'school_admin' || user?.office === 'admin'
+  const isAdmin = user?.role === 'school_admin' || user?.office === 'admin' || user?.office === 'provost'
   const [adminOffice, setAdminOffice] = useState('hostel_officer')
   const office = isAdmin ? adminOffice : String(user?.office || 'student_affairs')
   const cfg = CONFIG[office] || DEFAULT
