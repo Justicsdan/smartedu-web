@@ -113,11 +113,14 @@ async function copyToClipboard(text: string, label: string, onDone: (msg: string
 
 export default function CredentialsPage() {
   const { user } = useAuth()
-  const schoolId = user?.id || ''
+  const schoolId = user?.school_id || user?.schoolId || (user?.role === 'school_admin' ? user?.id : '') || ''
+  const office = String(user?.office || '')
+  const canStaffCredentials = !window.location.pathname.startsWith('/dashboard/tertiary') || user?.role === 'school_admin' || office === 'ict_officer'
+  const canStudentCredentials = !window.location.pathname.startsWith('/dashboard/tertiary') || user?.role === 'school_admin' || ['ict_officer','admission_officer','records_officer'].includes(office)
   const [schoolProfile, setSchoolProfile] = useState<any>(null)
 
   const isTertiary = typeof window !== 'undefined' && window.location.pathname.startsWith('/dashboard/tertiary')
-  const [tab, setTab] = useState<Tab>('teachers')
+  const [tab, setTab] = useState<Tab>(canStaffCredentials ? 'teachers' : 'students')
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
   const [successMsg, setSuccessMsg] = useState('')
@@ -138,8 +141,8 @@ export default function CredentialsPage() {
       setLoading(true)
       try {
         const [tRes, sRes, cRes, schRes] = await Promise.all([
-          dbProxy.rpc('get_teacher_credentials', { p_school_id: schoolId }),
-          dbProxy.rpc('get_student_credentials', { p_school_id: schoolId }),
+          canStaffCredentials ? dbProxy.rpc('get_teacher_credentials', { p_school_id: schoolId }) : Promise.resolve({ data: [], error: null }),
+          canStudentCredentials ? dbProxy.rpc('get_student_credentials', { p_school_id: schoolId }) : Promise.resolve({ data: [], error: null }),
           dbProxy.from('classes').select('id, name, section').eq('school_id', schoolId).order('name'),
         dbProxy.from('schools').select('id, name, logo_url, address, motto').eq('id', schoolId).maybeSingle(),
         ])
@@ -360,12 +363,12 @@ export default function CredentialsPage() {
 
       {/* Tabs */}
       <div className="flex gap-1 bg-white/90 backdrop-blur-sm rounded-xl shadow-lg shadow-slate-200/40 border border-slate-200/60 p-1">
-        <button onClick={() => setTab('teachers')} className={`flex-1 py-2 rounded-lg text-sm font-medium transition ${tab === 'teachers' ? 'bg-slate-900 text-white shadow-sm' : 'text-slate-600 hover:bg-slate-50'}`}>
+        {canStaffCredentials && <button onClick={() => setTab('teachers')} className={`flex-1 py-2 rounded-lg text-sm font-medium transition ${tab === 'teachers' ? 'bg-slate-900 text-white shadow-sm' : 'text-slate-600 hover:bg-slate-50'}`}>
           {isTertiary ? `Staff (${teachers.length})` : `Teachers (${teachers.length})`}
-        </button>
-        <button onClick={() => setTab('students')} className={`flex-1 py-2 rounded-lg text-sm font-medium transition ${tab === 'students' ? 'bg-slate-900 text-white shadow-sm' : 'text-slate-600 hover:bg-slate-50'}`}>
+        </button>}
+        {canStudentCredentials && <button onClick={() => setTab('students')} className={`flex-1 py-2 rounded-lg text-sm font-medium transition ${tab === 'students' ? 'bg-slate-900 text-white shadow-sm' : 'text-slate-600 hover:bg-slate-50'}`}>
           Students ({students.length})
-        </button>
+        </button>}
       </div>
 
       {/* Stats + actions */}

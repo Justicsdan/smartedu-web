@@ -8,12 +8,13 @@ import {
 } from 'lucide-react'
 
 const FAQ_ITEMS = [
-  { q: 'Does each school get its own branding?', a: 'Yes. Every school operates independently with their own logo, colors, motto, and sub-domain. There is zero platform branding visible to your students, teachers, or parents.' },
+  { q: 'Does SmartEdu handle tertiary institutions?', a: 'Yes. Universities, polytechnics, colleges of education, nursing schools and other tertiary institutions get faculties, departments, programmes, semesters, course registration, GPA and CGPA, transcripts, fees, CBT, library and office portals for ICT, admissions, records, examinations and more.' },
+  { q: 'Does each institution get its own branding?', a: 'Yes. Every school or tertiary institution operates independently with their own logo, colors, motto, and sub-domain. There is zero platform branding visible to your students, staff, or parents.' },
   { q: 'Can students access results from their phone?', a: 'Yes. The student portal is fully responsive and works on any device — phone, tablet, or desktop. Results, attendance, fees, assignments, and CBT exams are all accessible 24/7.' },
-  { q: 'How secure is student data?', a: 'All data is encrypted in transit and at rest. Row-Level Security (RLS) is enabled on every table, and a role-based proxy validates every query — students can only see their own data, teachers only see their assigned classes.' },
+  { q: 'How secure is student data?', a: 'All data is encrypted in transit and at rest. Row-Level Security (RLS) is enabled on every table, and a role-based proxy validates every query — students can only see their own data, staff only see their assigned classes, courses and offices.' },
   { q: 'Does it support CBT (Computer-Based Testing)?', a: 'Yes. Teachers can create exams with multiple-choice questions, set per-question time limits, and students take exams in a timed environment with auto-submit. Results are scored instantly with per-question review.' },
-  { q: 'Can the school print official report cards?', a: 'Yes. The Results page generates print-optimized PDFs with the school logo, watermark, behavioral ratings, teacher/principal comments, and grading key — all on one page.' },
-  { q: 'What grading systems are supported?', a: 'Nigerian tier-based (WAEC for SSS, BECE for JSS, 5-point for Primary) and American GPA. Each tier can have its own assessment structure and grade boundaries, configurable by the school administrator.' },
+  { q: 'Can we print report cards and transcripts?', a: 'Yes. Schools print official report cards with logo, watermark, comments and grading key. Tertiary institutions generate semester results and transcripts with GPA and CGPA.' },
+  { q: 'What grading systems are supported?', a: 'Nigerian tier-based (WAEC for SSS, BECE for JSS, 5-point for Primary), American GPA, and tertiary grading with GPA and CGPA on 5.0 or 4.0 scale. Each institution configures its own structure and grade boundaries.' },
 ]
 
 function Reveal({ children, delay = 0, className = '' }: { children: ReactNode; delay?: number; className?: string }) {
@@ -163,7 +164,7 @@ export default function HomePage() {
       </header>
 
       {/* ── Hero ── */}
-      <section id="home" className="relative pt-32 pb-24 sm:pt-40 sm:pb-32 overflow-hidden bg-slate-950">
+      <section id="home" className="relative pt-24 pb-14 sm:pt-40 sm:pb-32 overflow-hidden bg-slate-950">
         <div className="absolute inset-0 -z-10">
           <div className="absolute top-0 left-1/4 w-[500px] h-[500px] rounded-full bg-emerald-500/20 blur-[120px]" />
           <div className="absolute bottom-0 right-1/4 w-[500px] h-[500px] rounded-full bg-blue-500/20 blur-[120px]" />
@@ -177,32 +178,32 @@ export default function HomePage() {
         <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 relative">
           <div className="text-center max-w-3xl mx-auto">
 
-            <h1 className="text-4xl sm:text-5xl lg:text-6xl font-bold tracking-tight text-white leading-[1.1]">
-              Run your school on a platform
+            <h1 className="text-3xl sm:text-5xl lg:text-6xl font-bold tracking-tight text-white leading-[1.12]">
+              Run your school or tertiary institution
               <br />
               <span className="bg-gradient-to-r from-emerald-400 via-blue-400 to-violet-400 bg-clip-text text-transparent">
                 that scales with you
               </span>
             </h1>
 
-            <p className="mt-6 text-base sm:text-lg text-white/60 leading-relaxed max-w-2xl mx-auto">
-              A secure, multi-tenant platform for students, teachers, and administrators.
-              Manage results, attendance, fees, CBT exams, and live classes — all under your school's brand.
+            <p className="mt-4 sm:mt-6 text-base sm:text-lg text-white/60 leading-relaxed max-w-2xl mx-auto">
+              One secure platform for primary and secondary schools, universities, polytechnics and colleges.
+              Manage admissions, course registration, results, GPA and CGPA, transcripts, fees, CBT, library, attendance and live classes under your institution brand.
             </p>
 
-            <div id="login" className="mt-8 flex flex-col sm:flex-row items-center justify-center gap-3 scroll-mt-32">
-              <button onClick={() => navigate('/login', { state: { role: 'Student' } })}
-                className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-6 py-3 rounded-xl bg-white text-slate-900 font-semibold text-sm shadow-lg hover:shadow-xl hover:scale-[1.02] transition-all">
-                Student Login<ArrowRight size={15} strokeWidth={2.4} />
+            <div id="login" className="mt-6 sm:mt-8 grid grid-cols-2 sm:flex items-center justify-center gap-2.5 sm:gap-3 max-w-sm sm:max-w-none mx-auto scroll-mt-24 sm:scroll-mt-32">
+              <button onClick={() => navigate('/login?portal=student', { state: { role: 'Student' } })}
+                className="h-12 sm:h-auto w-full sm:w-auto inline-flex items-center justify-center gap-1.5 sm:gap-2 px-3 sm:px-6 py-3 rounded-xl bg-white text-slate-900 font-semibold text-xs sm:text-sm shadow-lg hover:shadow-xl active:scale-[0.98] sm:hover:scale-[1.02] transition-all">
+                <GraduationCap size={17} strokeWidth={2.2} />Student Login<ArrowRight size={14} strokeWidth={2.4} />
               </button>
-              <button onClick={() => navigate('/login', { state: { role: 'Staff' } })}
-                className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-6 py-3 rounded-xl bg-blue-600 text-white font-semibold text-sm shadow-lg hover:shadow-xl hover:scale-[1.02] transition-all">
-                Staff Login<ArrowRight size={15} strokeWidth={2.4} />
+              <button onClick={() => navigate('/login?portal=staff', { state: { role: 'Staff' } })}
+                className="h-12 sm:h-auto w-full sm:w-auto inline-flex items-center justify-center gap-1.5 sm:gap-2 px-3 sm:px-6 py-3 rounded-xl bg-blue-600 text-white font-semibold text-xs sm:text-sm shadow-lg hover:shadow-xl active:scale-[0.98] sm:hover:scale-[1.02] transition-all">
+                <Shield size={16} strokeWidth={2.2} />Staff Login<ArrowRight size={14} strokeWidth={2.4} />
               </button>
             </div>
           </div>
 
-          <Reveal delay={200} className="mt-16 sm:mt-20">
+          <Reveal delay={200} className="mt-10 sm:mt-20">
             <DashboardMockup />
           </Reveal>
         </div>
@@ -217,6 +218,7 @@ export default function HomePage() {
               { icon: Users, label: 'Multi-tenant' },
               { icon: Calendar, label: '24/7 Access' },
               { icon: Award, label: 'CBT Ready' },
+              { icon: GraduationCap, label: 'Tertiary Ready' },
               { icon: Award, label: 'No Setup Fees' },
             ].map((b) => {
               const Icon = b.icon
@@ -235,8 +237,8 @@ export default function HomePage() {
       <section id="features" className="py-24 sm:py-32 bg-slate-50/50">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
           <Reveal className="text-center max-w-2xl mx-auto mb-14">
-            <h2 className="text-3xl sm:text-4xl font-bold tracking-tight text-slate-900">Everything your school needs</h2>
-            <p className="mt-3 text-base text-slate-600">One platform. Nine core modules. Zero setup fees.</p>
+            <h2 className="text-3xl sm:text-4xl font-bold tracking-tight text-slate-900">Everything your institution needs</h2>
+            <p className="mt-3 text-base text-slate-600">Schools and tertiary institutions. One platform, tailored portals, zero setup fees.</p>
           </Reveal>
 
           <div className="grid grid-cols-1 md:grid-cols-3 gap-4 lg:gap-5">
@@ -270,12 +272,12 @@ export default function HomePage() {
             </Reveal>
 
             {[
-              { icon: BookOpen, color: '#10b981', bg: '#ecfdf5', title: 'Results & Grading', desc: 'WAEC, BECE, Primary, American GPA. Auto-compute positions, print-ready report cards.' },
-              { icon: BarChart3, color: '#3b82f6', bg: '#eff6ff', title: 'Analytics', desc: 'Performance charts per subject, multi-term comparison, attendance trends.' },
+              { icon: BookOpen, color: '#10b981', bg: '#ecfdf5', title: 'Results & Grading', desc: 'WAEC, BECE, Primary, GPA and CGPA. Report cards, semester results and transcripts.' },
+              { icon: BarChart3, color: '#3b82f6', bg: '#eff6ff', title: 'Analytics', desc: 'Performance per subject or course, term and semester comparison, attendance trends.' },
               { icon: Calendar, color: '#f59e0b', bg: '#fffbeb', title: 'Attendance', desc: '4 status types, monthly breakdowns, consecutive-absence warnings.' },
               { icon: Wallet, color: '#7c3aed', bg: '#f5f3ff', title: 'Fees', desc: 'Custom fee types. Track partial payments, generate receipts.' },
               { icon: Video, color: '#ef4444', bg: '#fef2f2', title: 'Live Classes', desc: 'Built-in video conferencing. Schedule, target audiences, one-click join.' },
-              { icon: MessageCircle, color: '#10b981', bg: '#ecfdf5', title: 'Announcements', desc: 'School-wide or class-targeted. Pinning, expiry, author attribution.' },
+              { icon: MessageCircle, color: '#10b981', bg: '#ecfdf5', title: 'Announcements', desc: 'Institution, faculty, department, class or course targeted notices.' },
             ].map((f, i) => {
               const Icon = f.icon
               return (
@@ -300,7 +302,7 @@ export default function HomePage() {
         <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8">
           <Reveal className="text-center max-w-2xl mx-auto mb-14">
             <h2 className="text-3xl sm:text-4xl font-bold tracking-tight text-slate-900">Grading that fits your system</h2>
-            <p className="mt-3 text-base text-slate-600">Nigerian tier-based and American GPA standards, configurable per school.</p>
+            <p className="mt-3 text-base text-slate-600">Primary, secondary, American GPA and tertiary CGPA standards, configurable per institution.</p>
           </Reveal>
 
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
@@ -308,7 +310,7 @@ export default function HomePage() {
               { tier: 'SSS', label: 'Senior Secondary', system: 'WAEC', grades: 'A1 — F9', color: '#10b981', bg: '#ecfdf5', distribution: [{ grade: 'A1', pct: 75 }, { grade: 'B2', pct: 65 }, { grade: 'C4', pct: 50 }, { grade: 'F9', pct: 5 }] },
               { tier: 'JSS', label: 'Junior Secondary', system: 'BECE', grades: 'A · B · C · P · F', color: '#3b82f6', bg: '#eff6ff', distribution: [{ grade: 'A', pct: 80 }, { grade: 'B', pct: 60 }, { grade: 'C', pct: 45 }, { grade: 'F', pct: 10 }] },
               { tier: 'PRI', label: 'Primary School', system: '5-Point', grades: '5 · 4 · 3 · 2 · 1', color: '#f59e0b', bg: '#fffbeb', distribution: [{ grade: '5', pct: 90 }, { grade: '4', pct: 70 }, { grade: '3', pct: 50 }, { grade: '1', pct: 15 }] },
-              { tier: 'US', label: 'American GPA', system: 'GPA 4.0', grades: 'A through F', color: '#7c3aed', bg: '#f5f3ff', distribution: [{ grade: 'A', pct: 90 }, { grade: 'B', pct: 80 }, { grade: 'C', pct: 70 }, { grade: 'F', pct: 60 }] },
+              { tier: 'UNI', label: 'Tertiary Institution', system: 'CGPA 5.0 / 4.0', grades: 'A through F', color: '#7c3aed', bg: '#f5f3ff', distribution: [{ grade: 'A', pct: 90 }, { grade: 'B', pct: 80 }, { grade: 'C', pct: 70 }, { grade: 'F', pct: 60 }] },
             ].map((g, i) => (
               <Reveal key={g.tier} delay={i * 80}>
                 <div className="group bg-white rounded-2xl border border-slate-200 p-6 hover:shadow-lg hover:border-slate-300 transition-all">
@@ -353,9 +355,9 @@ export default function HomePage() {
 
           <div className="grid grid-cols-1 lg:grid-cols-3 gap-5">
             {[
-              { icon: GraduationCap, color: '#10b981', bg: '#ecfdf5', title: 'Student', points: ['View results & behavioral ratings','Check attendance','Pay fees, track history','Take CBT exams','Submit assignments','Join live classes'] },
-              { icon: Users, color: '#3b82f6', bg: '#eff6ff', title: 'Teacher', points: ['Enter scores per subject/class','Mark attendance','Post & grade assignments','Publish results as form master','Create CBT exams','Start live classes'] },
-              { icon: Building2, color: '#7c3aed', bg: '#f5f3ff', title: 'School Admin', points: ['Manage students, teachers, classes','Configure grading systems','Post announcements','Monitor live classes','Generate reports (CSV/PDF)','AI chatbot for help'] },
+              { icon: GraduationCap, color: '#10b981', bg: '#ecfdf5', title: 'Student', points: ['Register courses each semester','View results, GPA & CGPA','Request transcript','Pay fees, track history','Take CBT exams','Join live classes'] },
+              { icon: Users, color: '#3b82f6', bg: '#eff6ff', title: 'Teacher / Lecturer', points: ['Enter scores per subject or course','Mark attendance','Post & grade assignments','Publish class or course results','Create CBT exams','Start live classes'] },
+              { icon: Building2, color: '#7c3aed', bg: '#f5f3ff', title: 'Institution Admin', points: ['Manage faculties, departments & programmes','Assign ICT, admissions, records & exam offices','Configure grading and semesters','Post announcements','Generate reports and transcripts','Monitor fees, library and live classes'] },
             ].map((r, i) => {
               const Icon = r.icon
               return (
@@ -386,18 +388,18 @@ export default function HomePage() {
       <section id="how-it-works" className="py-24 sm:py-32">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
           <Reveal className="text-center max-w-2xl mx-auto mb-14">
-            <h2 className="text-3xl sm:text-4xl font-bold tracking-tight text-slate-900">From setup to first report card</h2>
-            <p className="mt-3 text-base text-slate-600">Four steps. Most schools are live in a day.</p>
+            <h2 className="text-3xl sm:text-4xl font-bold tracking-tight text-slate-900">From setup to first published result</h2>
+            <p className="mt-3 text-base text-slate-600">Four steps for a school or tertiary institution.</p>
           </Reveal>
 
           <div className="grid grid-cols-1 md:grid-cols-4 gap-6 relative">
             <div className="hidden md:block absolute top-12 left-[12%] right-[12%] h-px bg-gradient-to-r from-emerald-200 via-blue-200 to-violet-200" />
 
             {[
-              { step: '01', title: 'Create your school', desc: 'Sign up with your school name, logo, and brand colors. Configure your grading system.', icon: Building2, color: '#10b981' },
-              { step: '02', title: 'Add students & teachers', desc: 'Bulk-import via CSV or add one-by-one. Students get admission numbers and PINs.', icon: Users, color: '#3b82f6' },
-              { step: '03', title: 'Enter scores', desc: 'Teachers enter CA1, CA2, mid-term, exam scores. Positions and grades are auto-computed.', icon: BookOpen, color: '#f59e0b' },
-              { step: '04', title: 'Publish & share', desc: 'Hit publish — students see results immediately. Print PDF report cards for parents.', icon: Award, color: '#7c3aed' },
+              { step: '01', title: 'Create your institution', desc: 'Add name, logo and brand colors. Choose school or tertiary structure and grading system.', icon: Building2, color: '#10b981' },
+              { step: '02', title: 'Add students & staff', desc: 'Bulk import or add one by one. Admission or matric numbers, staff offices and login credentials are generated.', icon: Users, color: '#3b82f6' },
+              { step: '03', title: 'Enter scores', desc: 'Teachers and lecturers enter assessments and exams. Positions, grades, GPA and CGPA are computed.', icon: BookOpen, color: '#f59e0b' },
+              { step: '04', title: 'Publish & share', desc: 'Publish once. Students see results immediately, with PDF report cards or transcripts ready.', icon: Award, color: '#7c3aed' },
             ].map((s, i) => {
               const Icon = s.icon
               return (
@@ -454,9 +456,9 @@ export default function HomePage() {
               <div className="absolute -bottom-20 left-1/2 -translate-x-1/2 w-96 h-96 bg-emerald-500/20 rounded-full blur-3xl" />
 
               <div className="relative">
-                <h2 className="text-3xl sm:text-4xl font-bold tracking-tight">Ready to modernize your school?</h2>
+                <h2 className="text-3xl sm:text-4xl font-bold tracking-tight">Ready to modernize your institution?</h2>
                 <p className="mt-3 text-sm sm:text-base text-white/70 max-w-xl mx-auto">
-                  Sign in to access your portal, or contact us to set up your school.
+                  Sign in to access your portal, or contact us to set up your school, university, polytechnic or college.
                 </p>
                 <div className="mt-8 flex flex-col sm:flex-row items-center justify-center gap-3">
                   <button onClick={() => document.getElementById('login')?.scrollIntoView({ behavior: 'smooth', block: 'center' })}
@@ -501,7 +503,7 @@ export default function HomePage() {
                 <span className="font-bold text-xl">SmartEdu</span>
               </div>
               <p className="text-sm text-white/50 leading-relaxed max-w-xs">
-                A secure, multi-tenant school management platform built for Nigerian and international schools.
+                A secure management platform for Nigerian and international schools and tertiary institutions, including universities, polytechnics and colleges.
               </p>
               <div className="mt-4 text-sm text-white/70">
                 <p>

@@ -68,7 +68,7 @@ const OFFICE_PATHS: Record<string, string[]> = {
   project_supervisor: [L, '/dashboard/tertiary/office-records', L+'/results', A+'/students', L+'/lesson-plans'],
   admission_officer: [L, '/dashboard/tertiary/office-records', A+'/students', A+'/enrollments', '/dashboard/tertiary/credentials'],
   records_officer: [L, '/dashboard/tertiary/office-records', '/dashboard/tertiary/transcript', A+'/students', A+'/enrollments', '/dashboard/tertiary/credentials'],
-  transcript_officer: [L, '/dashboard/tertiary/transcript', '/dashboard/tertiary/office-records', A+'/students', A+'/broadsheet', '/dashboard/tertiary/credentials'],
+  transcript_officer: [L, '/dashboard/tertiary/transcript', '/dashboard/tertiary/office-records', A+'/students', A+'/broadsheet'],
   bursar: [L, A+'/fees', A+'/students'],
   accountant: [L, A+'/fees', A+'/students'],
   payroll_officer: [L, '/dashboard/tertiary/office-records', A+'/fees', A+'/teachers'],
@@ -76,7 +76,7 @@ const OFFICE_PATHS: Record<string, string[]> = {
   hostel_officer: [L, '/dashboard/tertiary/office-records', A+'/students', A+'/announcements'],
   librarian: [L, '/dashboard/tertiary/office-records', A+'/students', A+'/announcements'],
   clinic_officer: [L, '/dashboard/tertiary/office-records', A+'/students', A+'/announcements'],
-  ict_officer: [L, A+'/courses', A+'/exams', A+'/settings', '/dashboard/tertiary/credentials'],
+  ict_officer: [L, A+'/teachers', A+'/students', '/dashboard/tertiary/credentials', A+'/courses', A+'/exams', A+'/announcements', A+'/settings'],
   provost: ADMIN_NAV.filter(i=>!i.heading).map(i=>i.path),
   admin: ADMIN_NAV.filter(i=>!i.heading).map(i=>i.path),
 }

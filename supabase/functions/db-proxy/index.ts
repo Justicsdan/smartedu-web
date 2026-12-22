@@ -168,6 +168,11 @@ const WHITELIST: Record<string, Record<string, string[]>> = {
     ace_pace_scores: ['select', 'insert', 'update'],
     ace_term_reports: ['select', 'insert', 'update'],    lesson_plans: ['select', 'insert', 'update', 'delete'],
     uni_course_lecturers: ['select'],
+    uni_enrollments: ['select'], uni_profiles: ['select'],
+    uni_results: ['select','insert','update'], uni_departments: ['select'], uni_faculties: ['select'],
+    announcements: ['select','insert','update'], teachers: ['select'],
+    uni_fee_invoices: ['select','insert','update'], uni_fee_payments: ['select','insert','update'],
+    uni_office_records: ['select','insert','update'], higher_institution_settings: ['select'],
   },
   student: {
     uni_fee_invoices: ['select'],
@@ -398,7 +403,8 @@ Deno.serve(async (req: Request) => {
       let rpcAllowed = Boolean(rpcName && allowed.includes(rpcName));
       if (!rpcAllowed && role === 'teacher' && rpcName && ['get_student_credentials','get_teacher_credentials'].includes(rpcName) && payload.school_id && payload.sub) {
         const { data: staff } = await db.from('teachers').select('office').eq('id', payload.sub).eq('school_id', payload.school_id).neq('is_active', false).maybeSingle();
-        rpcAllowed = ['admission_officer','records_officer','transcript_officer','ict_officer'].includes(String(staff?.office ?? ''));
+        const office = String(staff?.office ?? '');
+        rpcAllowed = rpcName === 'get_teacher_credentials' ? office === 'ict_officer' : ['ict_officer','admission_officer','records_officer'].includes(office);
       }
       if (!rpcAllowed) {
         return new Response(JSON.stringify({ error: 'RPC not allowed for this role' }), {
@@ -470,7 +476,16 @@ Deno.serve(async (req: Request) => {
       && Object.keys(tzData).every(k => ['school_id', 'timezone', 'locale'].includes(k))
       && typeof tzData.timezone === 'string' && tzData.timezone.length > 0;
     if (staffTimezoneWrite && action === 'insert') tzData!.school_id = payload.school_id;
-    if ((!allowedActions || !allowedActions.includes(action)) && !staffTimezoneWrite) {
+    let officeWrite = false;
+    if (role === 'teacher' && action !== 'select' && ['teachers','students','uni_course_lecturers','schools','school_settings','higher_institution_settings','announcements','uni_semesters','uni_courses'].includes(table)) {
+      const { data: staff } = await db.from('teachers').select('office').eq('id', payload.sub).eq('school_id', payload.school_id).neq('is_active', false).maybeSingle();
+      const office = String(staff?.office ?? '');
+      const dataKeys = tzData ? Object.keys(tzData) : [];
+      const credentialOnly = dataKeys.length > 0 && dataKeys.every(k => ['username','password','pin'].includes(k));
+      if (office === 'ict_officer') officeWrite = (table === 'teachers' && ['insert','update','delete'].includes(action)) || (table === 'students' && action === 'update' && credentialOnly) || (table === 'uni_course_lecturers' && action === 'delete') || (table === 'schools' && action === 'update') || (['school_settings','higher_institution_settings'].includes(table) && ['insert','update'].includes(action)) || (table === 'announcements' && ['insert','update','delete'].includes(action)) || (table === 'uni_semesters' && action === 'update') || (table === 'uni_courses' && ['insert','update','delete'].includes(action));
+      if (['admission_officer','records_officer'].includes(office)) officeWrite = table === 'students' && action === 'update' && credentialOnly;
+    }
+    if ((!allowedActions || !allowedActions.includes(action)) && !staffTimezoneWrite && !officeWrite) {
       return new Response(JSON.stringify({ error: `${action} on ${table} not allowed for ${role}` }), {
         status: 403, headers: { ...CORS_HEADERS, 'Content-Type': 'application/json' },
       });

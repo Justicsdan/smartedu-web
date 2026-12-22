@@ -130,7 +130,7 @@ const WHITELIST: Record<Role, Record<string, Action[]>> = {
     uni_results: ['select','insert','update'], uni_departments: ['select'], uni_faculties: ['select'],
     announcements: ['select','insert','update'], teachers: ['select'],
     uni_fee_invoices: ['select','insert','update'], uni_fee_payments: ['select','insert','update'],
-    uni_office_records: ['select','insert','update'],
+    uni_office_records: ['select','insert','update'], higher_institution_settings: ['select'],
   },
   student: {
     uni_fee_invoices: ['select'], uni_payment_methods: ['select'], uni_fee_payments: ['select'],
@@ -327,7 +327,8 @@ async function runRpc(payload: JwtPayload, role: Role, body: ProxyRequest): Prom
   let allowed = RPC_WHITELIST[role].includes(rpcName);
   if (!allowed && role === 'teacher' && RPC_CREDENTIAL.has(rpcName) && schoolId && sub) {
     const officeResult = await query<{ office: string | null }>('select office from public.teachers where id = $1 and school_id = $2 and is_active is distinct from false limit 1', [sub, schoolId]);
-    allowed = ['admission_officer','records_officer','transcript_officer','ict_officer'].includes(String(officeResult.rows[0]?.office ?? ''));
+    const office = String(officeResult.rows[0]?.office ?? '');
+    allowed = rpcName === 'get_teacher_credentials' ? office === 'ict_officer' : ['ict_officer','admission_officer','records_officer'].includes(office);
   }
   if (!allowed) throw forbidden('RPC not allowed for this role');
   const args = RPC_ARGS[rpcName];
@@ -379,7 +380,16 @@ export async function executeProxy(payload: JwtPayload, body: ProxyRequest): Pro
     && (body.action === 'insert' || body.action === 'update') && Boolean(tzData)
     && Object.keys(tzData as Row).every((k) => ['school_id','timezone','locale'].includes(k))
     && typeof (tzData as Row).timezone === 'string' && String((tzData as Row).timezone).length > 0;
-  if ((!allowed || !allowed.includes(body.action)) && !staffTimezoneWrite) throw forbidden(body.action + ' on ' + table + ' not allowed for ' + role);
+  let officeWrite = false;
+  if (role === 'teacher' && body.action !== 'select' && ['teachers','students','uni_course_lecturers','schools','school_settings','higher_institution_settings','announcements','uni_semesters','uni_courses'].includes(table)) {
+    const r = await query<{ office: string | null }>('select office from public.teachers where id = $1 and school_id = $2 and is_active is distinct from false limit 1', [String(payload.sub ?? ''), String(payload.school_id ?? '')]);
+    const office = String(r.rows[0]?.office ?? '');
+    const dataKeys = isRecord(body.data) ? Object.keys(body.data) : [];
+    const credentialOnly = dataKeys.length > 0 && dataKeys.every((k) => ['username','password','pin'].includes(k));
+    if (office === 'ict_officer') officeWrite = (table === 'teachers' && ['insert','update','delete'].includes(body.action)) || (table === 'students' && body.action === 'update' && credentialOnly) || (table === 'uni_course_lecturers' && body.action === 'delete') || (table === 'schools' && body.action === 'update') || (['school_settings','higher_institution_settings'].includes(table) && ['insert','update'].includes(body.action)) || (table === 'announcements' && ['insert','update','delete'].includes(body.action)) || (table === 'uni_semesters' && body.action === 'update') || (table === 'uni_courses' && ['insert','update','delete'].includes(body.action));
+    if (['admission_officer','records_officer'].includes(office)) officeWrite = table === 'students' && body.action === 'update' && credentialOnly;
+  }
+  if ((!allowed || !allowed.includes(body.action)) && !staffTimezoneWrite && !officeWrite) throw forbidden(body.action + ' on ' + table + ' not allowed for ' + role);
   const returning = selectSql(table, body.select);
   const filters = [...(body.filters ?? []), ...(['select','update','delete'].includes(body.action) ? autoFilters(payload, role, table) : [])];
 
