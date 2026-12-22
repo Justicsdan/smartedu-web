@@ -34,20 +34,22 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     if (!user || !token) return
     const role = String(user.role || '')
-    if (!['school_admin', 'admin', 'super_admin'].includes(role)) return
+    if (!['school_admin', 'admin', 'teacher', 'staff'].includes(role)) return
     const schoolId = user.school_id || user.schoolId || (role === 'school_admin' ? user.id : '')
     const deviceTz = detectDeviceTimeZone()
     if (!schoolId || !deviceTz || deviceTz === 'UTC') return
     const key = 'smartedu_tz_checked_' + schoolId
     if (sessionStorage.getItem(key)) return
-    sessionStorage.setItem(key, '1')
     ;(async () => {
       try {
         const { data } = await dbProxy.from('school_settings').select('id, timezone').eq('school_id', schoolId)
         const row = (data || [])[0]
-        if (row?.timezone && row.timezone !== 'UTC') return
-        if (row?.id) await dbProxy.from('school_settings').update({ timezone: deviceTz }).eq('id', row.id)
-        else await dbProxy.from('school_settings').insert({ school_id: schoolId, timezone: deviceTz, locale: navigator.language?.slice(0, 2) || 'en' })
+        if (row?.timezone && row.timezone !== 'UTC') { sessionStorage.setItem(key, '1'); return }
+        const res = row?.id
+          ? await dbProxy.from('school_settings').update({ timezone: deviceTz }).eq('id', row.id)
+          : await dbProxy.from('school_settings').insert({ school_id: schoolId, timezone: deviceTz, locale: navigator.language?.slice(0, 2) || 'en' })
+        if (!res.error) sessionStorage.setItem(key, '1')
+        else console.warn('Automatic timezone save failed', res.error)
       } catch {}
     })()
   }, [user, token])
