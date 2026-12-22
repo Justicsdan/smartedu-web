@@ -91,7 +91,7 @@ export default function LoginPage() {
       // For school_admin / student of a higher-ed school, route to university portal.
       // Need to fetch school_type via dbProxy using the new token.
       let target = actualRole === 'teacher' ? '/dashboard/teacher' : actualRole === 'school_admin' ? '/dashboard/schooladmin' : config.dashboard
-      if (actualRole === 'school_admin' || authRole === 'teacher' || authRole === 'student') {
+      if (actualRole === 'school_admin' || actualRole === 'teacher' || authRole === 'staff' || authRole === 'teacher' || authRole === 'student') {
         try {
           const schoolId = data.user.school_id || data.user.schoolId || data.user.id
           if (schoolId) {

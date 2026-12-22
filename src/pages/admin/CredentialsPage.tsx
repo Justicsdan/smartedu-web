@@ -271,7 +271,7 @@ export default function CredentialsPage() {
       const freshRows = Array.isArray(fresh) ? fresh : (fresh && Array.isArray(fresh.data) ? fresh.data : [])
       if (isTeacher) setTeachers(freshRows as Teacher[])
       else setStudents(freshRows as Student[])
-      setSuccessMsg(`Generated credentials for ${missing.length} ${isTeacher ? (isTertiary ? 'lecturer(s)' : 'teacher(s)') : 'student(s)'}`)
+      setSuccessMsg(`Generated credentials for ${missing.length} ${isTeacher ? (isTertiary ? 'staff' : 'teacher(s)') : 'student(s)'}`)
     } catch (e: any) {
       setError(e.message || 'Bulk generate failed')
     } finally {
@@ -342,7 +342,7 @@ export default function CredentialsPage() {
           </span>
         </div>
         <h1 className="text-2xl sm:text-3xl font-bold tracking-tight bg-gradient-to-r from-slate-900 via-slate-800 to-slate-700 bg-clip-text text-transparent">Credentials</h1>
-        <p className="text-sm text-slate-500 mt-1.5">Generate and manage login credentials for teachers and students</p>
+        <p className="text-sm text-slate-500 mt-1.5">{isTertiary ? 'Generate and manage login credentials for staff and students' : 'Generate and manage login credentials for teachers and students'}</p>
       </div>
 
       {error && (
@@ -361,7 +361,7 @@ export default function CredentialsPage() {
       {/* Tabs */}
       <div className="flex gap-1 bg-white/90 backdrop-blur-sm rounded-xl shadow-lg shadow-slate-200/40 border border-slate-200/60 p-1">
         <button onClick={() => setTab('teachers')} className={`flex-1 py-2 rounded-lg text-sm font-medium transition ${tab === 'teachers' ? 'bg-slate-900 text-white shadow-sm' : 'text-slate-600 hover:bg-slate-50'}`}>
-          {isTertiary ? `Lecturers (${teachers.length})` : `Teachers (${teachers.length})`}
+          {isTertiary ? `Staff (${teachers.length})` : `Teachers (${teachers.length})`}
         </button>
         <button onClick={() => setTab('students')} className={`flex-1 py-2 rounded-lg text-sm font-medium transition ${tab === 'students' ? 'bg-slate-900 text-white shadow-sm' : 'text-slate-600 hover:bg-slate-50'}`}>
           Students ({students.length})
@@ -396,7 +396,7 @@ export default function CredentialsPage() {
           <input
             value={search}
             onChange={e => setSearch(e.target.value)}
-            placeholder={`Search ${tab === 'teachers' ? (isTertiary ? 'lecturers' : 'teachers') : 'students'}...`}
+            placeholder={`Search ${tab === 'teachers' ? (isTertiary ? 'staff' : 'teachers') : 'students'}...`}
             className="w-full pl-9 pr-3 py-2 border border-slate-200 rounded-lg text-sm text-slate-900 focus:border-cyan-500 focus:ring-2 focus:ring-cyan-100 outline-none transition"
           />
         </div>
@@ -448,7 +448,7 @@ export default function CredentialsPage() {
                     <div className="w-16 h-16 mx-auto bg-slate-50 rounded-full flex items-center justify-center mb-3">
                       {tab === 'teachers' ? <GraduationCap className="w-8 h-8 text-gray-300" /> : <Users className="w-8 h-8 text-gray-300" />}
                     </div>
-                    <p className="text-slate-400 text-sm">{search ? 'No matches found.' : `No ${tab === 'teachers' ? (isTertiary ? 'lecturers' : 'teachers') : 'students'} registered.`}</p>
+                    <p className="text-slate-400 text-sm">{search ? 'No matches found.' : `No ${tab === 'teachers' ? (isTertiary ? 'staff' : 'teachers') : 'students'} registered.`}</p>
                   </td>
                 </tr>
               ) : (
