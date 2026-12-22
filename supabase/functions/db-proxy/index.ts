@@ -459,7 +459,13 @@ Deno.serve(async (req: Request) => {
       });
     }
     const allowedActions = roleTables[table];
-    if (!allowedActions || !allowedActions.includes(action)) {
+    const tzData = (body.data && typeof body.data === 'object' && !Array.isArray(body.data)) ? body.data as Record<string, unknown> : null;
+    const staffTimezoneWrite = role === 'teacher' && table === 'school_settings'
+      && (action === 'insert' || action === 'update') && !!tzData
+      && Object.keys(tzData).every(k => ['school_id', 'timezone', 'locale'].includes(k))
+      && typeof tzData.timezone === 'string' && tzData.timezone.length > 0;
+    if (staffTimezoneWrite && action === 'insert') tzData!.school_id = payload.school_id;
+    if ((!allowedActions || !allowedActions.includes(action)) && !staffTimezoneWrite) {
       return new Response(JSON.stringify({ error: `${action} on ${table} not allowed for ${role}` }), {
         status: 403, headers: { ...CORS_HEADERS, 'Content-Type': 'application/json' },
       });
