@@ -1,6 +1,7 @@
 import { useState, useEffect, useCallback, useMemo } from 'react'
 import { useAuth } from '../../contexts/AuthContext'
 import { dbProxy } from '../../lib/dbProxy'
+import { detectSchoolTimeZone, formatSchoolTime, schoolToday } from '../../lib/schoolTime'
 
 type Field = { key: string; label: string; type?: string; options?: string[] }
 const CONFIG: Record<string, { title: string; hint: string; fields: Field[]; statuses: string[] }> = {
@@ -35,6 +36,16 @@ function LibraryAttendance({ schoolId, user, records, reload }: any) {
   const [query, setQuery] = useState('')
   const [busy, setBusy] = useState('')
   const [msg, setMsg] = useState('')
+  const [tzInfo, setTzInfo] = useState(() => detectSchoolTimeZone())
+  const [, setClockTick] = useState(0)
+  useEffect(() => { const t = setInterval(() => setClockTick(x => x + 1), 30000); return () => clearInterval(t) }, [])
+  useEffect(() => {
+    if (!schoolId) return
+    Promise.all([
+      dbProxy.from('schools').select('location').eq('id', schoolId),
+      dbProxy.from('school_settings').select('timezone').eq('school_id', schoolId),
+    ]).then(([sch, set]: any[]) => setTzInfo(detectSchoolTimeZone(sch.data?.[0]?.location, set.data?.[0]?.timezone))).catch(() => {})
+  }, [schoolId])
   useEffect(() => {
     if (!schoolId) return
     Promise.all([
@@ -47,11 +58,11 @@ function LibraryAttendance({ schoolId, user, records, reload }: any) {
   }, [schoolId])
   const visits = records.filter((r: any) => r.meta?.type === 'library_visit')
   const openVisit = (studentId: string) => visits.find((r: any) => r.meta?.student_id === studentId && r.status === 'in_library')
-  const today = new Date().toLocaleDateString('en-CA')
+  const today = schoolToday(tzInfo.timeZone)
   const todayVisits = visits.filter((r: any) => r.meta?.date === today)
   const inside = visits.filter((r: any) => r.status === 'in_library')
   const results = query.trim() ? students.filter((x: any) => `${x.first_name} ${x.middle_name || ''} ${x.last_name} ${x.matric}`.toLowerCase().includes(query.toLowerCase())).slice(0, 8) : []
-  const fmt = (iso?: string) => iso ? new Date(iso).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : ''
+  const fmt = (iso?: string) => iso ? formatSchoolTime(iso, tzInfo.timeZone) : ''
   const duration = (r: any) => {
     if (!r.meta?.sign_in || !r.meta?.sign_out) return ''
     const mins = Math.max(0, Math.round((new Date(r.meta.sign_out).getTime() - new Date(r.meta.sign_in).getTime()) / 60000))
@@ -89,7 +100,7 @@ function LibraryAttendance({ schoolId, user, records, reload }: any) {
     <section className="bg-violet-50/60 rounded-2xl border border-violet-200 p-4 space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div><h2 className="font-bold text-slate-900">Library Sign In and Out</h2>
-        <p className="text-xs text-slate-500">Search student, tick to sign in. Untick when leaving. Time records automatically.</p></div>
+        <p className="text-xs text-slate-500">Search student, tick to sign in. Untick when leaving. School time now: <b>{formatSchoolTime(new Date(), tzInfo.timeZone)}</b> · {tzInfo.timeZone}{tzInfo.country ? ` (${tzInfo.country})` : ''}</p></div>
         <span className="px-3 py-1 rounded-full bg-emerald-100 text-emerald-700 text-xs font-bold">{inside.length} currently inside</span>
       </div>
       <input value={query} onChange={e => setQuery(e.target.value)} placeholder="Search student name or matric number" className="w-full px-3 py-2.5 rounded-xl border border-slate-200 text-sm bg-white" />
