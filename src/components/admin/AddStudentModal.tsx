@@ -16,7 +16,7 @@ interface SchoolClass {
 const ANON_KEY = apiConfig.anonKey
 
 const Field = ({
-    label, value, onChange, placeholder, type = 'text', maxRows, required,
+    label, value, onChange, placeholder, type = 'text', maxRows, required, suggestions, listId,
   }: {
     label: string
     value: string
@@ -25,9 +25,11 @@ const Field = ({
     type?: string
     maxRows?: number
     required?: boolean
+    suggestions?: string[]
+    listId?: string
   }) => (
     <div>
-      <label className="text-[13px] text-gray-600 font-medium">
+      <label className="text-sm text-gray-600 font-medium">
         {label}{required && <span className="text-red-500"> *</span>}
       </label>
       {maxRows ? (
@@ -39,16 +41,44 @@ const Field = ({
           className="mt-1 w-full px-3 py-2.5 rounded-lg border border-gray-200 bg-white text-sm text-gray-900 focus:border-[#1A237E] focus:border-2 outline-none"
         />
       ) : (
-        <input
-          type={type}
-          value={value}
-          onChange={(e) => onChange(e.target.value)}
-          placeholder={placeholder}
-          className="mt-1 w-full h-11 px-3 py-2.5 rounded-lg border border-gray-200 bg-white text-sm text-gray-900 focus:border-[#1A237E] focus:border-2 outline-none"
-        />
+        <>
+          <input
+            type={type}
+            value={value}
+            list={suggestions && suggestions.length ? listId : undefined}
+            autoComplete="off"
+            onChange={(e) => onChange(e.target.value)}
+            placeholder={placeholder}
+            className="mt-1 w-full h-11 px-3 py-2.5 rounded-lg border border-gray-200 bg-white text-sm text-gray-900 focus:border-[#1A237E] focus:border-2 outline-none"
+          />
+          {suggestions && suggestions.length ? (
+            <datalist id={listId}>
+              {suggestions.map((item) => <option key={item} value={item} />)}
+            </datalist>
+          ) : null}
+        </>
       )}
     </div>
   )
+
+const frequentValues = (rows: any[], key: string, limit = 30) => {
+  const counts = new Map<string, { value: string; count: number; recent: number }>()
+  rows.forEach((row, index) => {
+    const value = String(row?.[key] || '').trim()
+    if (!value) return
+    const norm = value.toLowerCase()
+    const old = counts.get(norm)
+    if (old) old.count += 1
+    else counts.set(norm, { value, count: 1, recent: index })
+  })
+  return [...counts.values()]
+    .sort((a, b) => b.count - a.count || a.recent - b.recent)
+    .slice(0, limit)
+    .map((x) => x.value)
+}
+
+const normalizeText = (value: string) => value.trim().toLowerCase().replace(/\s+/g, ' ')
+const normalizePhone = (value: string) => value.replace(/\D/g, '').replace(/^234/, '0')
 
 const SectionHeader = ({
     title, icon: Icon, bg, color,
@@ -81,6 +111,9 @@ export default function AddStudentModal({
   const [uploading, setUploading] = useState(false)
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  const [history, setHistory] = useState<any[]>([])
+  const [smartNote, setSmartNote] = useState('')
+  const [admissionTouched, setAdmissionTouched] = useState(false)
 
   const [form, setForm] = useState({
     admission_no: '',
@@ -98,9 +131,85 @@ export default function AddStudentModal({
   })
 
   const setField = (key: string, value: string) => {
-    setForm((prev) => ({ ...prev, [key]: value }))
+    if (key === 'admission_no') setAdmissionTouched(true)
+    setForm((prev) => {
+      const next = { ...prev, [key]: value }
+      let match: any = null
+      if (key === 'parent_phone' && normalizePhone(value).length >= 7) {
+        match = history.find((row) => normalizePhone(String(row.parent_phone || '')) === normalizePhone(value))
+      }
+      if (key === 'parent_name' && normalizeText(value).length >= 5) {
+        match = history.find((row) => normalizeText(String(row.parent_name || '')) === normalizeText(value))
+      }
+      if (match) {
+        if (!next.parent_name) next.parent_name = match.parent_name || ''
+        if (!next.parent_phone) next.parent_phone = match.parent_phone || ''
+        if (!next.parent_email) next.parent_email = match.parent_email || ''
+        if (!next.parent_occupation) next.parent_occupation = match.parent_occupation || ''
+        if (!next.home_address) next.home_address = match.home_address || ''
+        if (!next.last_name && match.last_name) next.last_name = match.last_name
+        setTimeout(() => setSmartNote('Parent recognized from an earlier student record. Empty family details have been filled for you. Please confirm them.'), 0)
+      }
+      return next
+    })
     setError(null)
   }
+
+  useEffect(() => {
+    let alive = true
+    ;(async () => {
+      const columns = 'first_name,last_name,middle_name,admission_no,class_id,parent_name,parent_phone,parent_email,parent_occupation,home_address,created_at'
+      let res: any = await dbProxy.from('students').select(columns).eq('school_id', schoolId).order('created_at', { ascending: false }).limit(1000)
+      if (res.error) {
+        res = await dbProxy.from('students').select(columns.replace(',created_at', '')).eq('school_id', schoolId).limit(1000)
+      }
+      if (alive && !res.error) setHistory(res.data || [])
+    })()
+    return () => { alive = false }
+  }, [schoolId])
+
+  const suggestions = useMemo(() => ({
+    first_name: frequentValues(history, 'first_name'),
+    last_name: frequentValues(history, 'last_name'),
+    middle_name: frequentValues(history, 'middle_name'),
+    parent_name: frequentValues(history, 'parent_name'),
+    parent_phone: frequentValues(history, 'parent_phone'),
+    parent_email: frequentValues(history, 'parent_email'),
+    parent_occupation: frequentValues(history, 'parent_occupation'),
+  }), [history])
+
+  const nextAdmissionNo = useMemo(() => {
+    const parsed = history
+      .map((row) => String(row.admission_no || '').trim().match(/^(.*?)(\d+)$/))
+      .filter(Boolean) as RegExpMatchArray[]
+    if (!parsed.length) return ''
+    const prefix = parsed[0][1]
+    const same = parsed.filter((m) => m[1] === prefix)
+    const width = Math.max(...same.map((m) => m[2].length))
+    const highest = Math.max(...same.map((m) => Number(m[2])))
+    const candidate = prefix + String(highest + 1).padStart(width, '0')
+    return history.some((row) => normalizeText(String(row.admission_no || '')) === normalizeText(candidate)) ? '' : candidate
+  }, [history])
+
+  useEffect(() => {
+    if (!admissionTouched && !form.admission_no && nextAdmissionNo) {
+      setForm((prev) => prev.admission_no ? prev : { ...prev, admission_no: nextAdmissionNo })
+      setSmartNote('Admission number suggested from the school numbering pattern. You can change it.')
+    }
+  }, [nextAdmissionNo, admissionTouched, form.admission_no])
+
+  const suggestedClass = useMemo(() => {
+    const recent = history.slice(0, 80).filter((row) => row.class_id)
+    if (!recent.length) return null
+    const topId = frequentValues(recent, 'class_id', 1)[0]
+    return classes.find((c) => c.id === topId) || null
+  }, [history, classes])
+
+  const duplicateAdmission = !!form.admission_no.trim() && history.some((row) =>
+    normalizeText(String(row.admission_no || '')) === normalizeText(form.admission_no))
+  const possibleDuplicate = !!form.first_name.trim() && !!form.last_name.trim() && history.some((row) =>
+    normalizeText(String(row.first_name || '')) === normalizeText(form.first_name) &&
+    normalizeText(String(row.last_name || '')) === normalizeText(form.last_name))
 
   const generatePin = () => String(Math.floor(1000 + Math.random() * 9000))
   const generatePassword = () => 'Stud@' + String(Math.floor(Math.random() * 1000000)).padStart(6, '0') + '!'
@@ -159,6 +268,7 @@ export default function AddStudentModal({
     if (!form.admission_no.trim()) { setError('Admission No is required'); return }
     if (!form.first_name.trim()) { setError('First Name is required'); return }
     if (!form.last_name.trim()) { setError('Last Name is required'); return }
+    if (duplicateAdmission) { setError('This admission number already exists in this school'); return }
 
     setSaving(true)
     setError(null)
@@ -262,11 +372,11 @@ export default function AddStudentModal({
           <div className="mt-4">
             <SectionHeader title="Personal Information" icon={User} bg="bg-blue-50" color="text-[#1A237E]" />
             <div className="grid grid-cols-2 gap-3 mb-3">
-              <Field label="First Name" value={form.first_name} onChange={(v) => setField('first_name', v)} required />
-              <Field label="Last Name" value={form.last_name} onChange={(v) => setField('last_name', v)} required />
+              <Field label="First Name" value={form.first_name} onChange={(v) => setField('first_name', v)} required suggestions={suggestions.first_name} listId="student-first-names" />
+              <Field label="Last Name" value={form.last_name} onChange={(v) => setField('last_name', v)} required suggestions={suggestions.last_name} listId="student-last-names" />
             </div>
             <div className="grid grid-cols-2 gap-3 mb-3">
-              <Field label="Middle Name" value={form.middle_name} onChange={(v) => setField('middle_name', v)} />
+              <Field label="Middle Name" value={form.middle_name} onChange={(v) => setField('middle_name', v)} suggestions={suggestions.middle_name} listId="student-middle-names" />
               <div>
                 <label className="text-[13px] text-gray-600 font-medium">Gender</label>
                 <select
@@ -301,17 +411,22 @@ export default function AddStudentModal({
                 </option>
               ))}
             </select>
+            {suggestedClass && form.class_id !== suggestedClass.id && (
+              <button type="button" onClick={() => setField('class_id', suggestedClass.id)} className="mt-2 text-xs font-semibold text-purple-700 hover:underline">
+                Use suggested class: {suggestedClass.name}{suggestedClass.section ? ' ' + suggestedClass.section : ''}
+              </button>
+            )}
           </div>
 
           <div className="mt-5">
             <SectionHeader title="Parent / Guardian" icon={Users} bg="bg-green-50" color="text-[#2E7D32]" />
             <div className="grid grid-cols-2 gap-3 mb-3">
-              <Field label="Parent Name" value={form.parent_name} onChange={(v) => setField('parent_name', v)} />
-              <Field label="Parent Phone" value={form.parent_phone} onChange={(v) => setField('parent_phone', v)} />
+              <Field label="Parent Name" value={form.parent_name} onChange={(v) => setField('parent_name', v)} suggestions={suggestions.parent_name} listId="student-parent-names" />
+              <Field label="Parent Phone" value={form.parent_phone} onChange={(v) => setField('parent_phone', v)} suggestions={suggestions.parent_phone} listId="student-parent-phones" />
             </div>
             <div className="grid grid-cols-2 gap-3 mb-3">
-              <Field label="Parent Email" type="email" value={form.parent_email} onChange={(v) => setField('parent_email', v)} placeholder="email@example.com" />
-              <Field label="Parent Occupation" value={form.parent_occupation} onChange={(v) => setField('parent_occupation', v)} />
+              <Field label="Parent Email" type="email" value={form.parent_email} onChange={(v) => setField('parent_email', v)} placeholder="email@example.com" suggestions={suggestions.parent_email} listId="student-parent-emails" />
+              <Field label="Parent Occupation" value={form.parent_occupation} onChange={(v) => setField('parent_occupation', v)} suggestions={suggestions.parent_occupation} listId="student-parent-occupations" />
             </div>
           </div>
 
@@ -320,6 +435,21 @@ export default function AddStudentModal({
             <Field label="Home Address" value={form.home_address} onChange={(v) => setField('home_address', v)} maxRows={3} />
           </div>
 
+          {smartNote && (
+            <div className="mt-4 p-3 rounded-lg bg-blue-50 border border-blue-200 text-sm text-blue-800">
+              {smartNote}
+            </div>
+          )}
+          {duplicateAdmission && (
+            <div className="mt-4 p-3 rounded-lg bg-red-50 border border-red-200 text-sm text-red-700">
+              This admission number already exists in this school.
+            </div>
+          )}
+          {!duplicateAdmission && possibleDuplicate && (
+            <div className="mt-4 p-3 rounded-lg bg-amber-50 border border-amber-200 text-sm text-amber-800">
+              A student with this first name and last name already exists. Please confirm this is not the same student.
+            </div>
+          )}
           {error && (
             <div className="mt-4 p-3 rounded-lg bg-red-50 border border-red-200 text-[13px] text-red-700">
               {error}
