@@ -118,8 +118,8 @@ export function printAceReportCard(data: AceReportData) {
     <section class="card">
       <div class="cardHead">${isRR ? 'READING PROGRESS' : 'ALPHABET PROGRESS'}</div>
       <table class="alphaTable">
-        <tr><th class="left">Lesson</th>${alphaSkills.map(([, l]) => `<th>${l}</th>`).join('')}</tr>
-        ${alphaLessons.map(([lk, ll], li) => `<tr style="background:${['#cfe8f7','#fff3a6','#f8bbd0'][isRR ? li % 3 : Math.floor(li / 3) % 3]}"><td class="left strong">${ll}</td>${alphaSkills.map(([sk]) => `<td class="rating">${esc(alpha[lk + '__' + sk] || Object.entries(alpha).find(([k]) => k.endsWith('__' + sk) && ('_' + k.split('__')[0] + '_').includes('_' + lk + '_'))?.[1] || '-')}</td>`).join('')}</tr>`).join('')}
+        <thead><tr><th class="left">Lesson</th>${alphaSkills.map(([, l]) => `<th>${l}</th>`).join('')}</tr></thead><tbody>
+        ${alphaLessons.map(([lk, ll], li) => `<tr style="background:${['#cfe8f7','#fff3a6','#f8bbd0'][isRR ? li % 3 : Math.floor(li / 3) % 3]}"><td class="left strong">${ll}</td>${alphaSkills.map(([sk]) => `<td class="rating">${esc(alpha[lk + '__' + sk] || Object.entries(alpha).find(([k]) => k.endsWith('__' + sk) && ('_' + k.split('__')[0] + '_').includes('_' + lk + '_'))?.[1] || '-')}</td>`).join('')}</tr>`).join('')}</tbody>
       </table>
       <div class="alphaFoot">Civics: <strong>${esc([alpha.civics_1, alpha.civics_2, alpha.civics_3].filter(Boolean).join(', ') || '-')}</strong>
       &nbsp; Post Test: <strong>${esc(alpha.post_test_score ? alpha.post_test_score + '%' : '-')}</strong> ${esc(alpha.post_test_date || '')}
@@ -137,7 +137,7 @@ export function printAceReportCard(data: AceReportData) {
   <style>
     @page { size: A4; margin: 0; }
     * { box-sizing: border-box; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
-    body { font-family: Arial, Helvetica, sans-serif; color: #1e293b; margin: 0; padding: 9mm; position: relative; } .watermark { position: fixed; inset: 0; display: flex; align-items: center; justify-content: center; z-index: 0; pointer-events: none; } .watermark img { width: 62%; max-height: 62%; object-fit: contain; opacity: .07; } .page { position: relative; z-index: 1; }
+    body { font-family: Arial, Helvetica, sans-serif; color: #1e293b; margin: 0; padding: 7mm; position: relative; } .watermark { position: fixed; inset: 0; display: flex; align-items: center; justify-content: center; z-index: 0; pointer-events: none; } .watermark img { width: 62%; max-height: 62%; object-fit: contain; opacity: .07; } .page { position: relative; z-index: 1; }
     .page { width: 100%; }
     .header { display: flex; align-items: center; gap: 14px; border-bottom: 3px solid ${brand}; padding-bottom: 10px; }
     .logo { width: 72px; height: 72px; object-fit: contain; }
@@ -157,7 +157,7 @@ export function printAceReportCard(data: AceReportData) {
     .summaryBox { flex: 1; text-align: center; border: 1px solid ${border}; border-radius: 8px; padding: 7px 4px; background: #fff; }
     .summaryValue { font-size: 17px; font-weight: 800; color: ${brand}; }
     .summaryLabel { font-size: 8px; font-weight: 700; letter-spacing: 1px; color: ${grey}; text-transform: uppercase; }
-    .card { border: 1px solid ${border}; border-radius: 10px; overflow: hidden; margin-bottom: 10px; page-break-inside: avoid; }
+    .card { border: 1px solid ${border}; border-radius: 10px; overflow: hidden; margin-bottom: 7px; } thead { display: table-header-group; } tr { page-break-inside: avoid; }
     .cardHead { background: ${brand}; color: #fff; text-align: center; font-size: 11px; font-weight: 700; letter-spacing: 2px; padding: 7px; }
     table { width: 100%; border-collapse: collapse; table-layout: fixed; }
     th { background: ${light}; color: ${brand}; font-size: 8px; letter-spacing: .3px; padding: 5px 2px; border-bottom: 1px solid ${border}; }
@@ -179,7 +179,7 @@ export function printAceReportCard(data: AceReportData) {
     .habitTitle { background: ${light}; color: ${brand}; font-size: 10px; font-weight: 800; padding: 6px 9px; }
     .habitRow { display: flex; justify-content: space-between; gap: 6px; font-size: 10px; padding: 5px 9px; border-top: 1px solid #f1f5f9; }
     .habitRow strong { color: ${brand}; font-size: 12px; }
-    .alphaTable td, .alphaTable th { font-size: 9px; padding: 4px; }
+    .alphaTable td, .alphaTable th { font-size: 9px; padding: 3px 4px; }
     .left { text-align: left; padding-left: 9px; }
     .strong { font-weight: 700; }
     .rating { font-weight: 800; color: ${brand}; font-size: 11px; }
@@ -203,7 +203,6 @@ export function printAceReportCard(data: AceReportData) {
         <div class="schoolName">${esc(data.schoolName)}</div>
         ${data.schoolMotto ? `<div class="motto">${esc(data.schoolMotto)}</div>` : ''}
         ${data.schoolAddress ? `<div class="address">${esc(data.schoolAddress)}</div>` : ''}
-        ${(data.schoolPhone || data.schoolEmail) ? `<div class="address">${esc([data.schoolPhone, data.schoolEmail].filter(Boolean).join(' | '))}</div>` : ''}
         ${(data.schoolPhone || data.schoolEmail) ? `<div class="address">${esc([data.schoolPhone, data.schoolEmail].filter(Boolean).join(' | '))}</div>` : ''}
         <div class="reportTitle">ACE PROGRESS REPORT</div>
       </div>
