@@ -91,19 +91,44 @@ const RR_SKILLS: [string, string][] = [
   ['physical_development', 'Physical Development'],
 ]
 
+const ACE_ROW_COLORS = ['#cfe8f7', '#fff3a6', '#f8bbd0']
+const aceRowColor = (i: number) => ACE_ROW_COLORS[Math.floor(i / 3) % 3]
 const GRADE1_LESSONS: [string, string][] = [
-  ['ape_antelope_armadillo', 'Ape, Antelope, Armadillo'],
-  ['mule_sunfish_fox', 'Mule, Sunfish, Fox'],
-  ['robin_emu_elephant', 'Robin, Emu, Elephant'],
-  ['buffalo_nightingale_gerbil', 'Buffalo, Nightingale, Gerbil'],
-  ['panther_tiger_peacock', 'Panther, Tiger, Peacock'],
-  ['ibex_inchworm_duck', 'Ibex, Inchworm, Duck'],
-  ['hippopotamus_okapi_ostrich', 'Hippopotamus, Okapi, Ostrich'],
-  ['lizard_kangaroo_cockatoo', 'Lizard, Kangaroo, Cockatoo'],
-  ['giraffe_jaguar_walrus', 'Giraffe, Jaguar, Walrus'],
-  ['unicorn_umbrella_bird_vole', 'Unicorn, Umbrella Bird, Vole'],
-  ['quail_ox_butterfly', 'Quail, Ox, Butterfly'],
-  ['yak_zebra', 'Yak, Zebra'],
+  ['ape', 'Ape'],
+  ['antelope', 'Antelope'],
+  ['armadillo', 'Armadillo'],
+  ['mule', 'Mule'],
+  ['sunfish', 'Sunfish'],
+  ['fox', 'Fox'],
+  ['robin', 'Robin'],
+  ['emu', 'Emu'],
+  ['elephant', 'Elephant'],
+  ['buffalo', 'Buffalo'],
+  ['nightingale', 'Nightingale'],
+  ['gerbil', 'Gerbil'],
+  ['panther', 'Panther'],
+  ['tiger', 'Tiger'],
+  ['peacock', 'Peacock'],
+  ['ibex', 'Ibex'],
+  ['inchworm', 'Inchworm'],
+  ['duck', 'Duck'],
+  ['hippopotamus', 'Hippopotamus'],
+  ['okapi', 'Okapi'],
+  ['ostrich', 'Ostrich'],
+  ['lizard', 'Lizard'],
+  ['kangaroo', 'Kangaroo'],
+  ['cockatoo', 'Cockatoo'],
+  ['giraffe', 'Giraffe'],
+  ['jaguar', 'Jaguar'],
+  ['walrus', 'Walrus'],
+  ['unicorn', 'Unicorn'],
+  ['umbrella_bird', 'Umbrella Bird'],
+  ['vole', 'Vole'],
+  ['quail', 'Quail'],
+  ['ox', 'Ox'],
+  ['butterfly', 'Butterfly'],
+  ['yak', 'Yak'],
+  ['zebra', 'Zebra'],
 ]
 const GRADE1_SKILLS: [string, string][] = [
   ['letter_recognition', 'Letter Recognition'],
@@ -557,14 +582,14 @@ function AceReportModal({ student, existingReport, paceCount, paceAvg, paceTotal
                   </tr>
                 </thead>
                 <tbody>
-                  {activeLessons.map(([lessonKey, lessonLabel]) => (
-                    <tr key={lessonKey} className="border-t border-slate-100 bg-white">
+                  {activeLessons.map(([lessonKey, lessonLabel], lessonIndex) => (
+                    <tr key={lessonKey} className="border-t border-slate-100" style={{ backgroundColor: aceRowColor(lessonIndex) }}>
                       <td className="p-1.5 font-medium text-slate-700">{lessonLabel}</td>
                       {activeSkills.map(([skillKey]) => {
                         const field = lessonKey + '__' + skillKey
                         return (
                           <td key={skillKey} className="p-1 text-center">
-                            <select value={alpha[field] || ''} onChange={e => setAlpha(prev => ({ ...prev, [field]: e.target.value }))}
+                            <select value={alpha[field] || Object.entries(alpha).find(([k]) => k.endsWith('__' + skillKey) && ('_' + k.split('__')[0] + '_').includes('_' + lessonKey + '_'))?.[1] || ''} onChange={e => setAlpha(prev => ({ ...prev, [field]: e.target.value }))}
                               className="w-12 px-1 py-1 border border-slate-200 rounded text-xs font-bold text-slate-800 bg-white">
                               <option value="">-</option>
                               <option value="E">E</option>

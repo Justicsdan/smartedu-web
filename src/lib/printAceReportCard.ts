@@ -110,7 +110,7 @@ export function printAceReportCard(data: AceReportData) {
   const isGrade1 = (data.className || '').includes('Grade 1')
   const rrLessons: [string, string][] = [['antelope','Antelope'],['mule','Mule'],['sunfish','Sunfish'],['fox','Fox'],['rabbit','Rabbit'],['elephant','Elephant'],['buffalo','Buffalo'],['nightingale','Nightingale'],['goldfish','Goldfish'],['tiger','Tiger'],['peacock','Peacock'],['inchworm','Inchworm'],['duck','Duck'],['hippopotamus','Hippopotamus'],['ostrich','Ostrich'],['lizard','Lizard'],['kangaroo','Kangaroo'],['cockatoo','Cockatoo'],['jaguar','Jaguar'],['walrus','Walrus'],['umbrella_bird','Umbrella Bird'],['vole','Vole'],['quail','Quail'],['ox','Ox'],['yak','Yak'],['zebra','Zebra'],['ape','Ape'],['emu','Emu'],['gerbil','Gerbil'],['ibex','Ibex'],['okapi','Okapi'],['civet','Civet'],['unicorn','Unicorn'],['butterfly','Butterfly'],['armadillo','Armadillo'],['review','Review']]
   const rrSkills: [string, string][] = [['sound_recognition','Sound Recognition'],['auditory_comprehension','Auditory Comprehension'],['oral_work','Oral Work'],['physical_development','Physical Development']]
-  const grade1Lessons: [string, string][] = [['ape_antelope_armadillo','Ape, Antelope, Armadillo'],['mule_sunfish_fox','Mule, Sunfish, Fox'],['robin_emu_elephant','Robin, Emu, Elephant'],['buffalo_nightingale_gerbil','Buffalo, Nightingale, Gerbil'],['panther_tiger_peacock','Panther, Tiger, Peacock'],['ibex_inchworm_duck','Ibex, Inchworm, Duck'],['hippopotamus_okapi_ostrich','Hippopotamus, Okapi, Ostrich'],['lizard_kangaroo_cockatoo','Lizard, Kangaroo, Cockatoo'],['giraffe_jaguar_walrus','Giraffe, Jaguar, Walrus'],['unicorn_umbrella_bird_vole','Unicorn, Umbrella Bird, Vole'],['quail_ox_butterfly','Quail, Ox, Butterfly'],['yak_zebra','Yak, Zebra']]
+  const grade1Lessons: [string, string][] = [['ape','Ape'],['antelope','Antelope'],['armadillo','Armadillo'],['mule','Mule'],['sunfish','Sunfish'],['fox','Fox'],['robin','Robin'],['emu','Emu'],['elephant','Elephant'],['buffalo','Buffalo'],['nightingale','Nightingale'],['gerbil','Gerbil'],['panther','Panther'],['tiger','Tiger'],['peacock','Peacock'],['ibex','Ibex'],['inchworm','Inchworm'],['duck','Duck'],['hippopotamus','Hippopotamus'],['okapi','Okapi'],['ostrich','Ostrich'],['lizard','Lizard'],['kangaroo','Kangaroo'],['cockatoo','Cockatoo'],['giraffe','Giraffe'],['jaguar','Jaguar'],['walrus','Walrus'],['unicorn','Unicorn'],['umbrella_bird','Umbrella Bird'],['vole','Vole'],['quail','Quail'],['ox','Ox'],['butterfly','Butterfly'],['yak','Yak'],['zebra','Zebra']]
   const grade1Skills: [string, string][] = [['letter_recognition','Letter Recognition'],['sounding_of_letter','Sounding of Letter'],['letter_formation','Letter Formation'],['blending_of_sounds','Blending of Sounds'],['physical_development','Physical Development'],['bible_memorization','Bible Memorization']]
   const alphaLessons = isRR ? rrLessons : grade1Lessons
   const alphaSkills = isRR ? rrSkills : grade1Skills
@@ -119,7 +119,7 @@ export function printAceReportCard(data: AceReportData) {
       <div class="cardHead">${isRR ? 'READING PROGRESS' : 'ALPHABET PROGRESS'}</div>
       <table class="alphaTable">
         <tr><th class="left">Lesson</th>${alphaSkills.map(([, l]) => `<th>${l}</th>`).join('')}</tr>
-        ${alphaLessons.map(([lk, ll]) => `<tr><td class="left strong">${ll}</td>${alphaSkills.map(([sk]) => `<td class="rating">${esc(alpha[lk + '__' + sk] || '-')}</td>`).join('')}</tr>`).join('')}
+        ${alphaLessons.map(([lk, ll], li) => `<tr style="background:${['#cfe8f7','#fff3a6','#f8bbd0'][Math.floor(li / 3) % 3]}"><td class="left strong">${ll}</td>${alphaSkills.map(([sk]) => `<td class="rating">${esc(alpha[lk + '__' + sk] || Object.entries(alpha).find(([k]) => k.endsWith('__' + sk) && ('_' + k.split('__')[0] + '_').includes('_' + lk + '_'))?.[1] || '-')}</td>`).join('')}</tr>`).join('')}
       </table>
       <div class="alphaFoot">Civics: <strong>${esc([alpha.civics_1, alpha.civics_2, alpha.civics_3].filter(Boolean).join(', ') || '-')}</strong>
       &nbsp; Post Test: <strong>${esc(alpha.post_test_score ? alpha.post_test_score + '%' : '-')}</strong> ${esc(alpha.post_test_date || '')}
@@ -136,7 +136,7 @@ export function printAceReportCard(data: AceReportData) {
   const html = `<!DOCTYPE html><html><head><meta charset="utf-8"><title>${esc((data.studentName || 'Student').replace(/\s+/g, '_'))}_ACE_Report</title>
   <style>
     @page { size: A4; margin: 0; }
-    * { box-sizing: border-box; }
+    * { box-sizing: border-box; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
     body { font-family: Arial, Helvetica, sans-serif; color: #1e293b; margin: 0; padding: 9mm; position: relative; } .watermark { position: fixed; inset: 0; display: flex; align-items: center; justify-content: center; z-index: 0; pointer-events: none; } .watermark img { width: 62%; max-height: 62%; object-fit: contain; opacity: .07; } .page { position: relative; z-index: 1; }
     .page { width: 100%; }
     .header { display: flex; align-items: center; gap: 14px; border-bottom: 3px solid ${brand}; padding-bottom: 10px; }
