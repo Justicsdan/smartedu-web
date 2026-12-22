@@ -25,7 +25,7 @@ export interface ProxyResult { status: number; data: unknown; }
 
 const TABLE_COLUMNS: Record<string, string[]> = {
   academic_sessions: 'id,school_id,name,is_current,created_at,updated_at'.split(','),
-  ace_pace_scores: 'id,school_id,student_id,subject_id,session_id,term_id,pace_no,pt_score,recorded_by,created_at,updated_at'.split(','),
+  ace_pace_scores: 'id,school_id,student_id,subject_id,session_id,term_id,pace_no,pt_score,grade,recorded_by,created_at,updated_at'.split(','),
   ace_term_reports: 'id,school_id,student_id,class_id,session_id,term_id,day_in_term,teacher_comment,reading_progress,hacs_score,nce_score,total_score,is_published,published_at,published_by,created_at,updated_at,days_absent,reading_wpm,reading_composite,paces_completed,paces_avg,paces_total,principal_comment,supervisor_comment,reading_comprehension,habits_traits,alphabet_progress'.split(','),
   announcements: 'id,school_id,author_id,author_type,title,content,target_audience,class_id,attachment_url,is_pinned,is_published,published_at,expires_at,created_at,updated_at'.split(','),
   assignment_submissions: 'id,school_id,assignment_id,student_id,submission_text,attachment_url,score,grade,teacher_remark,submitted_at,graded_at,created_at,updated_at'.split(','),
