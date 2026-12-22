@@ -206,7 +206,7 @@ export default function TertiarySettingsPage() {
               className="w-full px-3 py-2.5 border border-slate-200 rounded-lg text-sm text-slate-900 focus:border-violet-500 focus:ring-2 focus:ring-violet-100 outline-none transition">
               {TIMEZONES.map(tz => <option key={tz} value={tz}>{tz}</option>)}
             </select>
-            <p className="text- text-slate-500 mt-1">School time now: {new Intl.DateTimeFormat([], { hour: '2-digit', minute: '2-digit', hour12: true, timeZone: form.timezone }).format(new Date())}</p>
+            <p className="text-xs text-slate-500 mt-1">School time now: {new Intl.DateTimeFormat([], { hour: '2-digit', minute: '2-digit', hour12: true, timeZone: form.timezone }).format(new Date())}</p>
           </div>
         </div>
 
