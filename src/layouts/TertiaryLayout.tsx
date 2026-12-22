@@ -17,7 +17,7 @@ const ADMIN_NAV: NavItem[] = [
   { label: 'Courses', icon: BookOpen, path: '/dashboard/tertiary/admin/courses' },
   { label: 'People', heading: 'People', icon: LayoutDashboard, path: '#people' },
   { label: 'Students', icon: Users, path: '/dashboard/tertiary/admin/students' },
-  { label: 'Lecturers', icon: GraduationCap, path: '/dashboard/tertiary/admin/teachers' },
+  { label: 'Staff and Offices', icon: GraduationCap, path: '/dashboard/tertiary/admin/teachers' },
   { label: 'Credentials', icon: KeyRound, path: '/dashboard/tertiary/credentials' },
   { label: 'Academics', heading: 'Academics', icon: LayoutDashboard, path: '#academics' },
   { label: 'Enrollments', icon: ClipboardList, path: '/dashboard/tertiary/admin/enrollments' },

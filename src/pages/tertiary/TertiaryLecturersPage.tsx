@@ -261,9 +261,9 @@ export default function TertiaryLecturersPage() {
             <GraduationCap size={14} />
             Faculty &amp; Course Allocation
           </div>
-          <h1 className="text-2xl font-bold text-slate-900 tracking-tight">Lecturers</h1>
+          <h1 className="text-2xl font-bold text-slate-900 tracking-tight">Staff and Offices</h1>
           <p className="text-sm text-slate-500">
-            Manage academic staff profiles, departments, and course assignments across university courses.
+            Manage every staff member and assign each person to an office. Use Edit on any staff row to change office, department or faculty.
           </p>
         </div>
 
@@ -272,7 +272,7 @@ export default function TertiaryLecturersPage() {
           className="inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-semibold shadow-sm transition shrink-0"
         >
           <Plus size={16} />
-          Add Lecturer
+          Add Staff
         </button>
       </div>
 
@@ -311,7 +311,8 @@ export default function TertiaryLecturersPage() {
         </div>
       </div>
 
-      {/* Filter & Search Bar */}
+      <div className="bg-white rounded-2xl border border-slate-200 p-5 space-y-3"><h2 className="text-base font-bold text-slate-900">Office Management</h2><p className="text-sm text-slate-500">Who holds each office. Vacant offices need assignment through Edit or Add Staff.</p><div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-3">{'lecturer hod dean exam_officer project_supervisor admission_officer records_officer transcript_officer bursar accountant payroll_officer student_affairs hostel_officer librarian clinic_officer ict_officer admin'.split(' ').map((office)=>{const holders=lecturers.filter((l)=>(l.office||'lecturer')===office);return <div key={office} className={"rounded-xl border p-3 "+(holders.length?"border-indigo-200 bg-indigo-50":"border-amber-200 bg-amber-50")}><p className="text-xs font-bold uppercase text-slate-700">{office.replace(/_/g,' ')}</p><p className="text-lg font-bold">{holders.length}</p><p className="text-xs text-slate-600">{holders.length?holders.map((h)=>lecturerFullName(h)).join(', '):'Vacant'}</p></div>})}</div></div>
+{/* Filter & Search Bar */}
       <div className="bg-white rounded-xl border border-slate-200/80 p-4 flex flex-col sm:flex-row gap-3 items-stretch sm:items-center justify-between">
         <div className="relative flex-1 max-w-md">
           <Search size={15} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
