@@ -322,12 +322,17 @@ function assertRowColumns(table: string, rows: Row[]): string[] {
 }
 async function runRpc(payload: JwtPayload, role: Role, body: ProxyRequest): Promise<ProxyResult> {
   const rpcName = body.rpcName ?? '';
-  if (!RPC_WHITELIST[role].includes(rpcName)) throw forbidden('RPC not allowed for this role');
+  const schoolId = String(payload.school_id ?? '');
+  const sub = String(payload.sub ?? '');
+  let allowed = RPC_WHITELIST[role].includes(rpcName);
+  if (!allowed && role === 'teacher' && RPC_CREDENTIAL.has(rpcName) && schoolId && sub) {
+    const officeResult = await query<{ office: string | null }>('select office from public.teachers where id = $1 and school_id = $2 and is_active is distinct from false limit 1', [sub, schoolId]);
+    allowed = ['admission_officer','records_officer','transcript_officer','ict_officer'].includes(String(officeResult.rows[0]?.office ?? ''));
+  }
+  if (!allowed) throw forbidden('RPC not allowed for this role');
   const args = RPC_ARGS[rpcName];
   if (!args) throw badRequest('function public.' + rpcName + ' does not exist');
   const paramsIn: Row = { ...(body.rpcParams ?? {}) };
-  const schoolId = String(payload.school_id ?? '');
-  const sub = String(payload.sub ?? '');
   if (rpcName === 'change_student_pin') {
     paramsIn.student_id_param = sub;
     paramsIn.old_pin = paramsIn.old_pin ?? paramsIn.p_old_pin;

@@ -212,7 +212,7 @@ export default function TertiaryLayout() {
           <div className="flex items-center gap-3">
             <div className="hidden sm:block text-right">
               <p className="text-xs font-semibold text-slate-900">{displayName}</p>
-              <p className="text-[10px] text-slate-500 uppercase tracking-wider">{user?.role?.replace('_', ' ')}</p>
+              <p className="text-[10px] text-slate-500 uppercase tracking-wider">{isLecturer ? office.replace(/_/g, ' ') : user?.role?.replace(/_/g, ' ')}</p>
             </div>
             <div className="w-9 h-9 rounded-full bg-gradient-to-br from-violet-500 to-purple-600 flex items-center justify-center text-white text-xs font-bold shadow-md">
               {displayName.charAt(0).toUpperCase()}

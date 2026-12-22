@@ -395,7 +395,12 @@ Deno.serve(async (req: Request) => {
     // ─── RPC ───
     if (action === 'rpc') {
       const allowed = RPC_WHITELIST[role] ?? [];
-      if (!rpcName || !allowed.includes(rpcName)) {
+      let rpcAllowed = Boolean(rpcName && allowed.includes(rpcName));
+      if (!rpcAllowed && role === 'teacher' && rpcName && ['get_student_credentials','get_teacher_credentials'].includes(rpcName) && payload.school_id && payload.sub) {
+        const { data: staff } = await db.from('teachers').select('office').eq('id', payload.sub).eq('school_id', payload.school_id).neq('is_active', false).maybeSingle();
+        rpcAllowed = ['admission_officer','records_officer','transcript_officer','ict_officer'].includes(String(staff?.office ?? ''));
+      }
+      if (!rpcAllowed) {
         return new Response(JSON.stringify({ error: 'RPC not allowed for this role' }), {
           status: 403, headers: { ...CORS_HEADERS, 'Content-Type': 'application/json' },
         });
