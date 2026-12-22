@@ -177,6 +177,21 @@ export default function SettingsPage() {
   )
 }
 
+
+const COUNTRY_TIMEZONES: [string,string][] = [
+  ['Nigeria','Africa/Lagos'],['Ghana','Africa/Accra'],['Kenya','Africa/Nairobi'],
+  ['South Africa','Africa/Johannesburg'],['Egypt','Africa/Cairo'],['Ethiopia','Africa/Addis_Ababa'],
+  ['Tanzania','Africa/Dar_es_Salaam'],['Uganda','Africa/Kampala'],['Cameroon','Africa/Douala'],
+  ['Ivory Coast','Africa/Abidjan'],['Senegal','Africa/Dakar'],['Zambia','Africa/Lusaka'],
+  ['Zimbabwe','Africa/Harare'],['Rwanda','Africa/Kigali'],['United Kingdom','Europe/London'],
+  ['Ireland','Europe/Dublin'],['Germany','Europe/Berlin'],['France','Europe/Paris'],
+  ['United States','America/New_York'],['Canada','America/Toronto'],['India','Asia/Kolkata'],
+  ['Pakistan','Asia/Karachi'],['Bangladesh','Asia/Dhaka'],['United Arab Emirates','Asia/Dubai'],
+  ['Saudi Arabia','Asia/Riyadh'],['China','Asia/Shanghai'],['Australia','Australia/Sydney'],
+]
+const ALL_TIMEZONES: string[] = ((Intl as any).supportedValuesOf?.('timeZone') as string[] | undefined) || COUNTRY_TIMEZONES.map(c => c[1])
+const schoolTz = (settings: any) => (settings.timezone && settings.timezone !== 'UTC') ? settings.timezone : 'Africa/Lagos'
+
 function ProfileTab({ settings, updateField, onSave, saving }: any) {
   return (
     <div className="bg-white/95 backdrop-blur-sm rounded-2xl shadow-sm border border-slate-200/80 p-6 sm:p-7 space-y-6">
@@ -210,6 +225,21 @@ function ProfileTab({ settings, updateField, onSave, saving }: any) {
         <div>
           <label className="block text-xs font-medium text-gray-600 mb-1.5">Principal Name</label>
           <input value={settings.principal_name || ''} onChange={e => updateField('principal_name', e.target.value)} className="w-full px-3 py-2 border border-slate-200 rounded-lg text-sm text-slate-900 focus:border-rose-500 focus:ring-2 focus:ring-rose-100 outline-none transition" />
+        </div>
+      </div>
+      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+        <div>
+          <label className="block text-xs font-medium text-gray-600 mb-1.5">Country</label>
+          <select value={(COUNTRY_TIMEZONES.find(c => c[1] === schoolTz(settings)) || ['Nigeria'])[0]} onChange={e => { const c = COUNTRY_TIMEZONES.find(x => x[0] === e.target.value); if (c) updateField('timezone', c[1]) }} className="w-full px-3 py-2 border border-slate-200 rounded-lg text-sm text-slate-900 focus:border-rose-500 focus:ring-2 focus:ring-rose-100 outline-none transition">
+            {COUNTRY_TIMEZONES.map(([name]) => <option key={name} value={name}>{name}</option>)}
+          </select>
+        </div>
+        <div>
+          <label className="block text-xs font-medium text-gray-600 mb-1.5">Time Zone</label>
+          <select value={schoolTz(settings)} onChange={e => updateField('timezone', e.target.value)} className="w-full px-3 py-2 border border-slate-200 rounded-lg text-sm text-slate-900 focus:border-rose-500 focus:ring-2 focus:ring-rose-100 outline-none transition">
+            {ALL_TIMEZONES.map(tz => <option key={tz} value={tz}>{tz}</option>)}
+          </select>
+          <p className="text-xs text-gray-500 mt-1">School time now: {new Intl.DateTimeFormat([], { hour: '2-digit', minute: '2-digit', hour12: true, timeZone: schoolTz(settings) }).format(new Date())}</p>
         </div>
       </div>
       <div className="p-4 bg-rose-50 border border-rose-200 rounded-lg">
@@ -256,7 +286,7 @@ function ProfileTab({ settings, updateField, onSave, saving }: any) {
       </div>
 
       <div className="flex justify-end pt-2">
-        <button onClick={() => onSave({ name: settings.name, motto: settings.motto, address: settings.address, official_phone: settings.official_phone, official_email: settings.official_email, website: settings.website, principal_name: settings.principal_name, curriculum_mode: settings.curriculum_mode || 'traditional' })} disabled={saving} className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-gradient-to-r from-rose-600 to-pink-600 hover:from-rose-700 hover:to-pink-700 text-white text-sm font-bold shadow-lg shadow-rose-500/30 hover:-translate-y-0.5 transition-all disabled:opacity-50 disabled:hover:translate-y-0">
+        <button onClick={() => onSave({ name: settings.name, motto: settings.motto, address: settings.address, official_phone: settings.official_phone, official_email: settings.official_email, website: settings.website, principal_name: settings.principal_name, curriculum_mode: settings.curriculum_mode || 'traditional', timezone: schoolTz(settings) })} disabled={saving} className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-gradient-to-r from-rose-600 to-pink-600 hover:from-rose-700 hover:to-pink-700 text-white text-sm font-bold shadow-lg shadow-rose-500/30 hover:-translate-y-0.5 transition-all disabled:opacity-50 disabled:hover:translate-y-0">
           {saving ? <Loader2 className="w-4 h-4 animate-spin" /> : <Save className="w-4 h-4" />}
           {saving ? 'Saving...' : 'Save Profile'}
         </button>
