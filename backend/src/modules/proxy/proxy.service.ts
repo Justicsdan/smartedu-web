@@ -368,7 +368,12 @@ export async function executeProxy(payload: JwtPayload, body: ProxyRequest): Pro
   if (!table) throw badRequest('Table is required');
   columnsOf(table);
   const allowed = WHITELIST[role][table];
-  if (!allowed || !allowed.includes(body.action)) throw forbidden(body.action + ' on ' + table + ' not allowed for ' + role);
+  const tzData = isRecord(body.data) ? body.data : null;
+  const staffTimezoneWrite = role === 'teacher' && table === 'school_settings'
+    && (body.action === 'insert' || body.action === 'update') && Boolean(tzData)
+    && Object.keys(tzData as Row).every((k) => ['school_id','timezone','locale'].includes(k))
+    && typeof (tzData as Row).timezone === 'string' && String((tzData as Row).timezone).length > 0;
+  if ((!allowed || !allowed.includes(body.action)) && !staffTimezoneWrite) throw forbidden(body.action + ' on ' + table + ' not allowed for ' + role);
   const returning = selectSql(table, body.select);
   const filters = [...(body.filters ?? []), ...(['select','update','delete'].includes(body.action) ? autoFilters(payload, role, table) : [])];
 
