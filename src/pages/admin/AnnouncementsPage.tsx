@@ -244,8 +244,8 @@ export default function AnnouncementsPage() {
                       <button onClick={() => togglePin(a)} className={`p-1.5 rounded transition ${a.is_pinned ? 'text-pink-600 bg-pink-50' : 'text-gray-400 hover:text-indigo-600 hover:bg-pink-50'}`} title={a.is_pinned ? 'Unpin' : 'Pin to top'}>
                         <Pin className="w-3.5 h-3.5" />
                       </button>
-                      <button onClick={() => togglePublish(a)} className={`p-1.5 rounded transition ${a.is_published ? 'text-green-600 bg-green-50' : 'text-gray-400 hover:text-green-600 hover:bg-green-50'}`} title={a.is_published ? 'Unpublish' : 'Publish'}>
-                        {a.is_published ? <Eye className="w-3.5 h-3.5" /> : <EyeOff className="w-3.5 h-3.5" />}
+                      <button onClick={() => togglePublish(a)} className={`px-3 py-1.5 rounded-lg text-xs font-bold transition ${a.is_published ? 'bg-white text-slate-600 border border-slate-300 hover:bg-slate-50' : 'bg-green-600 text-white hover:bg-green-700'}`} title={a.is_published ? 'Hide from students and staff' : 'Make visible to students and staff'}>
+                        {a.is_published ? 'Unpublish' : 'Publish'}
                       </button>
                       <button onClick={() => setDeleteConfirm(a.id)} className="p-1.5 text-gray-400 hover:text-red-600 hover:bg-red-50 rounded transition" title="Delete">
                         <Trash2 className="w-3.5 h-3.5" />
