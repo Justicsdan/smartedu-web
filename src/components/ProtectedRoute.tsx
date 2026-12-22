@@ -1,5 +1,5 @@
 import { type ReactNode } from 'react'
-import { Navigate } from 'react-router-dom'
+import { Navigate, useLocation } from 'react-router-dom'
 import { useAuth } from '../contexts/AuthContext'
 
 interface Props {
@@ -9,12 +9,17 @@ interface Props {
 
 export default function ProtectedRoute({ allowedRoles, children }: Props) {
   const { user } = useAuth() as { user: any }
+  const location = useLocation()
 
   if (!user) {
     return <Navigate to="/login" replace />
   }
 
   const role = (user.role || '').toLowerCase()
+
+  if (role === 'teacher' && user.office && location.pathname.startsWith('/dashboard/teacher')) {
+    return <Navigate to="/dashboard/tertiary/lecturer" replace />
+  }
 
   // Super admin bypasses all restrictions
   if (role === 'super_admin' || role === 'superadmin') {

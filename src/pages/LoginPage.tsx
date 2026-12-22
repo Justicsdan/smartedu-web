@@ -90,13 +90,13 @@ export default function LoginPage() {
 
       // For school_admin / student of a higher-ed school, route to university portal.
       // Need to fetch school_type via dbProxy using the new token.
-      let target = actualRole === 'teacher' ? '/dashboard/teacher' : actualRole === 'school_admin' ? '/dashboard/schooladmin' : config.dashboard
+      let target = actualRole === 'teacher' ? (data.user.office ? '/dashboard/tertiary/lecturer' : '/dashboard/teacher') : actualRole === 'school_admin' ? '/dashboard/schooladmin' : config.dashboard
       if (actualRole === 'school_admin' || actualRole === 'teacher' || authRole === 'staff' || authRole === 'teacher' || authRole === 'student') {
         try {
           const schoolId = data.user.school_id || data.user.schoolId || data.user.id
           if (schoolId) {
             const { data: schoolRows } = await dbProxy.from('schools').select('school_type').eq('id', schoolId)
-            const st = schoolRows && schoolRows[0] ? (schoolRows[0].school_type || '') : ''
+            const st = schoolRows && schoolRows[0] ? String(schoolRows[0].school_type || '').toLowerCase().trim() : ''
             // Fetch curriculum_mode from school_settings to decide routing
             let cm = ''
             try {
@@ -108,7 +108,7 @@ export default function LoginPage() {
             // Route to tertiary portal ONLY if school_type is higher-ed AND curriculum_mode is NOT 'ace'
             const isHigherEd = HIGHER_ED_TYPES.includes(st)
             const isAce = cm === 'ace'
-            if (isHigherEd && !isAce) {
+            if ((isHigherEd && !isAce) || data.user.office) {
               target = actualRole === 'school_admin'
                 ? '/dashboard/tertiary/admin'
                 : actualRole === 'teacher'
