@@ -12,13 +12,17 @@ const COUNTRY_TZ: Record<string, string> = {
   france: 'Europe/Paris', ireland: 'Europe/Dublin',
 }
 export function detectSchoolTimeZone(location?: string | null, settingTz?: string | null) {
+  const tz = String(settingTz || '').trim()
+  if (tz && tz !== 'UTC') {
+    try {
+      Intl.DateTimeFormat(undefined, { timeZone: tz })
+      const entry = Object.entries(COUNTRY_TZ).find(([, v]) => v === tz)
+      return { timeZone: tz, country: entry ? entry[0].replace(/\b\w/g, c => c.toUpperCase()) : '', source: 'school settings' }
+    } catch {}
+  }
   const loc = String(location || '').toLowerCase()
   for (const country of Object.keys(COUNTRY_TZ)) {
     if (loc.includes(country)) return { timeZone: COUNTRY_TZ[country], country: country.replace(/\b\w/g, c => c.toUpperCase()), source: 'school country' }
-  }
-  const tz = String(settingTz || '').trim()
-  if (tz && tz !== 'UTC') {
-    try { Intl.DateTimeFormat(undefined, { timeZone: tz }); return { timeZone: tz, country: '', source: 'school settings' } } catch {}
   }
   return { timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone || 'Africa/Lagos', country: '', source: 'device' }
 }
@@ -27,4 +31,8 @@ export function formatSchoolTime(iso: string | Date, timeZone: string) {
 }
 export function schoolToday(timeZone: string) {
   return new Intl.DateTimeFormat('en-CA', { timeZone }).format(new Date())
+}
+
+export function detectDeviceTimeZone() {
+  return Intl.DateTimeFormat().resolvedOptions().timeZone || ''
 }
