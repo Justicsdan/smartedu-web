@@ -103,8 +103,9 @@ export default function TertiaryLayout() {
   const isLecturer = user?.role === 'teacher'
   const office = String(user?.office || 'lecturer')
   const officePaths = OFFICE_PATHS[office] || OFFICE_PATHS.lecturer
-  const OFFICE_RECORD_LABEL: Record<string,string> = { librarian:'Library Sign In and Out', hostel_officer:'Hostel Records', clinic_officer:'Clinic Records', payroll_officer:'Payroll Records', admission_officer:'Admission Records', records_officer:'Student Records Office', transcript_officer:'Transcript Records', student_affairs:'Student Affairs Records', project_supervisor:'Project Records', provost:'Head Office Approvals', admin:'HR Records' }
-  const officeNav = [...LECTURER_NAV, ...ADMIN_NAV].filter((item, idx, arr) => !item.heading && officePaths.includes(item.path) && arr.findIndex(x => x.path === item.path) === idx).map(item => item.path === '/dashboard/tertiary/office-records' && OFFICE_RECORD_LABEL[office] ? { ...item, label: OFFICE_RECORD_LABEL[office] } : item)
+  const OFFICE_RECORD_LABEL: Record<string,string> = { librarian:'Library Desk', hostel_officer:'Hostel Records', clinic_officer:'Clinic Records', payroll_officer:'Payroll Records', admission_officer:'Admission Records', records_officer:'Student Records Office', transcript_officer:'Transcript Records', student_affairs:'Student Affairs Records', project_supervisor:'Project Records', provost:'Head Office Approvals', admin:'HR Records' }
+  const officeNavBase = [...LECTURER_NAV, ...ADMIN_NAV].filter((item, idx, arr) => !item.heading && officePaths.includes(item.path) && arr.findIndex(x => x.path === item.path) === idx).map(item => item.path === '/dashboard/tertiary/office-records' && OFFICE_RECORD_LABEL[office] ? { ...item, label: OFFICE_RECORD_LABEL[office], path: office === 'librarian' ? item.path + '?view=desk' : item.path } : item)
+  const officeNav = office === 'librarian' ? officeNavBase.flatMap(item => item.label === 'Library Desk' ? [item, { label: 'Book Loans', icon: BookOpen, path: '/dashboard/tertiary/office-records?view=loans' }, { label: 'Book Catalogue', icon: BookOpen, path: '/dashboard/tertiary/office-records?view=catalogue' }, { label: 'Overdue and Fines', icon: ClipboardList, path: '/dashboard/tertiary/office-records?view=overdue' }] : [item]) : officeNavBase
   const nav = isAdmin ? ADMIN_NAV : isLecturer ? officeNav : STUDENT_NAV
   const portalLabel = isAdmin ? 'Admin' : isLecturer ? office.replace(/_/g,' ').replace(/\b\w/g, c => c.toUpperCase()) + ' Portal' : 'Student Portal'
   const displayName = [user?.first_name, user?.last_name].filter(Boolean).join(' ').trim()
@@ -158,7 +159,7 @@ export default function TertiaryLayout() {
             )
           }
           const Icon = item.icon
-          const active = location.pathname === item.path
+          const active = item.path.includes('?') ? location.pathname + location.search === item.path : location.pathname === item.path && !location.search.includes('view=')
           return (
             <Link key={`${item.path}-${item.label}`} to={item.path}
               onClick={() => setMobileOpen(false)}
