@@ -96,7 +96,7 @@ export default function SuperAdminLoginPage() {
           </div>
         </div>
 
-        <form onSubmit={handleLogin} className="bg-white/[0.03] backdrop-blur-sm rounded-2xl border border-white/10 p-6 space-y-4">
+        <form onSubmit={handleLogin} autoComplete="on" method="post" className="bg-white/[0.03] backdrop-blur-sm rounded-2xl border border-white/10 p-6 space-y-4">
           <div>
             <label className="block text-xs font-semibold text-white/60 mb-1.5">Username</label>
             <div className="relative">
@@ -110,7 +110,7 @@ export default function SuperAdminLoginPage() {
                 type="text"
                 value={username}
                 onChange={(e) => setUsername(e.target.value)}
-                placeholder="Enter admin username"
+                id="username" name="username" autoComplete="username" autoCapitalize="none" autoCorrect="off" spellCheck={false} placeholder="Enter admin username"
                 onFocus={() => setFocusedField('username')}
                 onBlur={() => setFocusedField(null)}
                 className={`w-full pl-11 pr-4 py-3 rounded-xl text-sm text-white bg-white/5 border outline-none transition ${
@@ -135,7 +135,7 @@ export default function SuperAdminLoginPage() {
                 type={showPassword ? 'text' : 'password'}
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
-                placeholder="Enter password"
+                id="password" name="password" autoComplete="current-password" placeholder="Enter password"
                 onFocus={() => setFocusedField('password')}
                 onBlur={() => setFocusedField(null)}
                 className={`w-full pl-11 pr-12 py-3 rounded-xl text-sm text-white bg-white/5 border outline-none transition ${

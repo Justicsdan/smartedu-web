@@ -174,7 +174,7 @@ export default function LoginPage() {
           </div>
         </div>
 
-        <form onSubmit={handleLogin} className="bg-white/[0.03] backdrop-blur-sm rounded-2xl border border-white/10 p-6 space-y-4">
+        <form onSubmit={handleLogin} autoComplete="on" method="post" className="bg-white/[0.03] backdrop-blur-sm rounded-2xl border border-white/10 p-6 space-y-4">
           <div>
             <label className="block text-xs font-semibold text-white/60 mb-1.5">{config.fieldOneLabel}</label>
             <div className="relative">
@@ -185,6 +185,12 @@ export default function LoginPage() {
                 strokeWidth={2.2}
               />
               <input
+                id="username"
+                name="username"
+                autoComplete="username"
+                autoCapitalize="none"
+                autoCorrect="off"
+                spellCheck={false}
                 type="text"
                 value={fieldOne}
                 onChange={(e) => setFieldOne(e.target.value)}
@@ -210,6 +216,9 @@ export default function LoginPage() {
                 strokeWidth={2.2}
               />
               <input
+                id="password"
+                name="password"
+                autoComplete="current-password"
                 type={config.isFieldTwoPassword && obscureTwo ? 'password' : 'text'}
                 value={fieldTwo}
                 onChange={(e) => setFieldTwo(e.target.value)}
