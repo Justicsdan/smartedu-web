@@ -125,7 +125,7 @@ export default function AdminLayout() {
 
   const handleLogout = async () => {
     try { await logout() } catch {}
-    navigate('/login-method')
+    navigate('/')
   }
 
   const isActive = (item: { to: string; exact?: boolean }): boolean => {

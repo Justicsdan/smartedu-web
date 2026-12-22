@@ -31,6 +31,8 @@ const ADMIN_NAV: NavItem[] = [
   { label: 'Lecture Plans', icon: ClipboardCheck, path: '/dashboard/tertiary/admin/lesson-plans' },
   { label: 'Finance', heading: 'Finance', icon: LayoutDashboard, path: '#finance' },
   { label: 'Fees & Payments', icon: CreditCard, path: '/dashboard/tertiary/admin/fees' },
+  { label: 'Office Records', icon: ClipboardList, path: '/dashboard/tertiary/office-records' },
+  { label: 'Transcript', icon: FileText, path: '/dashboard/tertiary/transcript' },
   { label: 'System', heading: 'System', icon: LayoutDashboard, path: '#system' },
   { label: 'Settings', icon: Settings, path: '/dashboard/tertiary/admin/settings' },
 ]
@@ -56,6 +58,29 @@ const LECTURER_NAV: NavItem[] = [
   { label: 'Lecture Plans', icon: ClipboardCheck, path: '/dashboard/tertiary/lecturer/lesson-plans' },
 ]
 
+const L = '/dashboard/tertiary/lecturer'
+const A = '/dashboard/tertiary/admin'
+const OFFICE_PATHS: Record<string, string[]> = {
+  lecturer: [L, L+'/results', L+'/live-lectures', L+'/exams', L+'/lesson-plans'],
+  hod: [L, L+'/results', L+'/live-lectures', L+'/exams', L+'/lesson-plans', A+'/students', A+'/courses', A+'/broadsheet', A+'/publish'],
+  dean: [L, L+'/results', A+'/departments', A+'/programmes', A+'/courses', A+'/students', A+'/broadsheet', A+'/publish'],
+  exam_officer: [L, A+'/results', A+'/publish', A+'/broadsheet', A+'/exams', A+'/enrollments'],
+  project_supervisor: [L, '/dashboard/tertiary/office-records', L+'/results', A+'/students', L+'/lesson-plans'],
+  admission_officer: [L, '/dashboard/tertiary/office-records', A+'/students', A+'/enrollments', '/dashboard/tertiary/credentials'],
+  records_officer: [L, '/dashboard/tertiary/office-records', '/dashboard/tertiary/transcript', A+'/students', A+'/enrollments', '/dashboard/tertiary/credentials'],
+  transcript_officer: [L, '/dashboard/tertiary/transcript', '/dashboard/tertiary/office-records', A+'/students', A+'/broadsheet', '/dashboard/tertiary/credentials'],
+  bursar: [L, A+'/fees', A+'/students'],
+  accountant: [L, A+'/fees', A+'/students'],
+  payroll_officer: [L, '/dashboard/tertiary/office-records', A+'/fees', A+'/teachers'],
+  student_affairs: [L, '/dashboard/tertiary/office-records', A+'/students', A+'/announcements'],
+  hostel_officer: [L, '/dashboard/tertiary/office-records', A+'/students', A+'/announcements'],
+  librarian: [L, '/dashboard/tertiary/office-records', A+'/students', A+'/announcements'],
+  clinic_officer: [L, '/dashboard/tertiary/office-records', A+'/students', A+'/announcements'],
+  ict_officer: [L, A+'/courses', A+'/exams', A+'/settings', '/dashboard/tertiary/credentials'],
+  admin: ADMIN_NAV.filter(i=>!i.heading).map(i=>i.path),
+}
+export const STAFF_OFFICES = ['lecturer','hod','dean','exam_officer','project_supervisor','admission_officer','records_officer','transcript_officer','bursar','accountant','payroll_officer','student_affairs','hostel_officer','librarian','clinic_officer','ict_officer','admin']
+
 const INSTITUTION_LABELS: Record<string, string> = {
   university: 'University',
   polytechnic: 'Polytechnic',
@@ -75,10 +100,19 @@ export default function TertiaryLayout() {
 
   const isAdmin = user?.role === 'school_admin'
   const isLecturer = user?.role === 'teacher'
-  const nav = isAdmin ? ADMIN_NAV : isLecturer ? LECTURER_NAV : STUDENT_NAV
-  const portalLabel = isAdmin ? 'Admin' : isLecturer ? 'Lecturer Portal' : 'Student Portal'
+  const office = String(user?.office || 'lecturer')
+  const officePaths = OFFICE_PATHS[office] || OFFICE_PATHS.lecturer
+  const officeNav = [...LECTURER_NAV, ...ADMIN_NAV].filter((item, idx, arr) => !item.heading && officePaths.includes(item.path) && arr.findIndex(x => x.path === item.path) === idx)
+  const nav = isAdmin ? ADMIN_NAV : isLecturer ? officeNav : STUDENT_NAV
+  const portalLabel = isAdmin ? 'Admin' : isLecturer ? office.replace(/_/g,' ').replace(/\b\w/g, c => c.toUpperCase()) + ' Portal' : 'Student Portal'
   const displayName = [user?.first_name, user?.last_name].filter(Boolean).join(' ').trim()
     || user?.name || (isAdmin ? 'Admin' : isLecturer ? 'Lecturer' : 'Student')
+
+  useEffect(() => {
+    if (isLecturer && location.pathname.startsWith('/dashboard/tertiary') && location.pathname !== '/dashboard/tertiary' && !officePaths.includes(location.pathname)) {
+      navigate(officePaths[0], { replace: true })
+    }
+  }, [isLecturer, location.pathname])
 
   useEffect(() => {
     const schoolId = user?.school_id || user?.schoolId || (isAdmin ? user?.id : '')
@@ -94,7 +128,7 @@ export default function TertiaryLayout() {
 
   const handleLogout = () => {
     logout()
-    navigate('/login-method', { replace: true })
+    navigate('/', { replace: true })
   }
 
   const SidebarContent = (

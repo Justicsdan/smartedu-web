@@ -1,5 +1,6 @@
 import { useState, useEffect, useCallback } from 'react'
 import { dbProxy } from '../../lib/dbProxy'
+import { scopeCourses } from '../../lib/officeScope'
 import { useAuth } from '../../contexts/AuthContext'
 import {
   Video, Plus, AlertCircle, Award, Loader2, Trash2, X, Save,
@@ -35,10 +36,11 @@ export default function TertiaryLiveLecturesPage() {
       const rawCourses = crsRes.data || []
       const hasAssignment = rawCourses.some((c: any) => Boolean(c.lecturer_id) || Boolean(c.teacher_id))
       const scopedCourses =
-        isLecturer && lecturerId && hasAssignment
+        isLecturer && ['lecturer','project_supervisor'].includes(user?.office || 'lecturer') && lecturerId && hasAssignment
           ? rawCourses.filter((c: any) => c.lecturer_id === lecturerId || c.teacher_id === lecturerId)
           : rawCourses
-      setCourses(scopedCourses)
+      const deptRes: any = await dbProxy.from('uni_departments').select('*').eq('school_id', schoolId)
+      setCourses(scopeCourses(user, scopedCourses, deptRes.data || []))
     } catch (e: any) {
       setError(e?.message || 'Failed to load')
     } finally {

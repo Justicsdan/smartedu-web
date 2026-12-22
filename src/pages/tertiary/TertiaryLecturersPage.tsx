@@ -21,6 +21,7 @@ interface Lecturer {
   gender?: string | null
   department?: string | null
   qualification?: string | null
+  office?: string | null
   is_active?: boolean | null
   passport_url?: string | null
 }
@@ -71,7 +72,12 @@ export default function TertiaryLecturersPage() {
     gender: '',
     department: '',
     qualification: '',
+    office: 'lecturer',
+    department_id: '',
+    faculty_id: '',
   })
+  const [deptOptions, setDeptOptions] = useState<any[]>([])
+  const [facultyOptions, setFacultyOptions] = useState<any[]>([])
 
   const loadData = async () => {
     if (!schoolId) {
@@ -90,6 +96,11 @@ export default function TertiaryLecturersPage() {
       if (crsRes.error) throw crsRes.error
       if (linkRes.error) throw linkRes.error
 
+      const [deptRes, facRes]: any[] = await Promise.all([
+        dbProxy.from('uni_departments').select('*').eq('school_id', schoolId),
+        dbProxy.from('uni_faculties').select('*').eq('school_id', schoolId),
+      ])
+      setDeptOptions(deptRes.data || []); setFacultyOptions(facRes.data || [])
       setLecturers((lecRes.data || []) as Lecturer[])
       setCourses((crsRes.data || []) as UniCourse[])
       setAssignments((linkRes.data || []) as CourseLecturerLink[])
@@ -169,6 +180,8 @@ export default function TertiaryLecturersPage() {
       setError('First name and last name are required.')
       return
     }
+    if (form.office === 'hod' && !form.department_id) { setError('Select department for HOD.'); return }
+    if (form.office === 'dean' && !form.faculty_id) { setError('Select faculty for Dean.'); return }
     setSavingNew(true)
     setError('')
     try {
@@ -183,6 +196,9 @@ export default function TertiaryLecturersPage() {
         gender: form.gender || null,
         department: form.department.trim() || null,
         qualification: form.qualification.trim() || null,
+        office: form.office || 'lecturer',
+        department_id: form.department_id || null,
+        faculty_id: form.faculty_id || null,
         is_active: true,
       }
       const { error: insErr } = await dbProxy.from('teachers').insert(payload)
@@ -196,6 +212,9 @@ export default function TertiaryLecturersPage() {
         gender: '',
         department: '',
         qualification: '',
+        office: 'lecturer',
+        department_id: '',
+        faculty_id: '',
       })
       setShowAddForm(false)
       setSuccessMsg('Lecturer profile created.')
@@ -383,7 +402,7 @@ export default function TertiaryLecturersPage() {
                       <td className="py-4 px-4">
                         <div className="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-800">
                           <Briefcase size={13} className="text-indigo-600" />
-                          {lec.department || 'General Faculty'}
+                          {(lec.office || 'lecturer').replace(/_/g,' ')} · {lec.department || 'General Faculty'}
                         </div>
                         {lec.qualification && (
                           <div className="flex items-center gap-1.5 text-xs text-slate-500 mt-1">
@@ -550,6 +569,20 @@ export default function TertiaryLecturersPage() {
                 </div>
               </div>
 
+
+              <div>
+                <label className="block text-xs font-semibold text-slate-700 mb-1">Office</label>
+                <select value={form.office} onChange={(e) => setForm({ ...form, office: e.target.value })} className="w-full px-3 py-2 rounded-lg border border-slate-200 text-sm bg-white">
+                  <option value="lecturer">Lecturer</option><option value="hod">Hod</option><option value="dean">Dean</option><option value="exam_officer">Exam Officer</option><option value="project_supervisor">Project Supervisor</option><option value="admission_officer">Admission Officer</option><option value="records_officer">Records Officer</option><option value="transcript_officer">Transcript Officer</option><option value="bursar">Bursar</option><option value="accountant">Accountant</option><option value="payroll_officer">Payroll Officer</option><option value="student_affairs">Student Affairs</option><option value="hostel_officer">Hostel Officer</option><option value="librarian">Librarian</option><option value="clinic_officer">Clinic Officer</option><option value="ict_officer">Ict Officer</option><option value="admin">Admin</option>
+                </select>
+                <p className="text-xs text-slate-500 mt-1">Staff will only see pages for this office.</p>
+              </div>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div><label className="block text-xs font-semibold text-slate-700 mb-1">Department Assignment</label>
+                <select value={form.department_id} onChange={(e) => { const d = deptOptions.find((x: any) => x.id === e.target.value); setForm({ ...form, department_id: e.target.value, department: d?.name || form.department, faculty_id: d?.faculty_id || form.faculty_id }) }} className="w-full px-3 py-2 rounded-lg border border-slate-200 text-sm bg-white"><option value="">Select department</option>{deptOptions.map((d: any) => <option key={d.id} value={d.id}>{d.name}</option>)}</select></div>
+                <div><label className="block text-xs font-semibold text-slate-700 mb-1">Faculty Assignment</label>
+                <select value={form.faculty_id} onChange={(e) => setForm({ ...form, faculty_id: e.target.value })} className="w-full px-3 py-2 rounded-lg border border-slate-200 text-sm bg-white"><option value="">Select faculty</option>{facultyOptions.map((f: any) => <option key={f.id} value={f.id}>{f.name}</option>)}</select></div>
+              </div>
               <div className="pt-3 flex justify-end gap-2">
                 <button
                   type="button"
@@ -593,6 +626,7 @@ export default function TertiaryLecturersPage() {
       {/* Edit Lecturer Modal */}
       {editTarget && (
         <TeacherEditModal
+          showOffice
           teacher={editTarget as any}
           onClose={() => setEditTarget(null)}
           onSaved={() => {

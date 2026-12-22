@@ -9,14 +9,13 @@ import ErrorBoundary from './components/ErrorBoundary'
 import ProtectedRoute from './components/ProtectedRoute'
 import TertiaryProtectedRoute from './components/TertiaryProtectedRoute'
 import HomePage from './pages/HomePage'
-import LoginMethodPage from './pages/LoginMethodPage'
-import RoleSelectionPage from './pages/RoleSelectionPage'
 import LoginPage from './pages/LoginPage'
-import SchoolCodeLoginPage from './pages/SchoolCodeLoginPage'
 import SuperAdminLoginPage from './pages/SuperAdminLoginPage'
 
 const TertiaryLayout = lazy(() => import('./layouts/TertiaryLayout'))
 const TertiaryLecturersPage = lazy(() => import('./pages/tertiary/TertiaryLecturersPage'))
+const TertiaryOfficeRecordsPage = lazy(() => import('./pages/tertiary/TertiaryOfficeRecordsPage'))
+const TertiaryTranscriptPage = lazy(() => import('./pages/tertiary/TertiaryTranscriptPage'))
 const TertiaryAdminDashboard = lazy(() => import('./pages/tertiary/TertiaryAdminDashboard'))
 const TertiaryLecturerDashboard = lazy(() => import('./pages/tertiary/TertiaryLecturerDashboard'))
 const TertiaryResultsEntry = lazy(() => import('./pages/tertiary/TertiaryResultsEntry'))
@@ -101,10 +100,7 @@ function App() {
           <Suspense fallback={<RouteFallback />}>
             <Routes>
               <Route path="/" element={<HomePage />} />
-              <Route path="/login-method" element={<LoginMethodPage />} />
-              <Route path="/role-selection" element={<RoleSelectionPage />} />
               <Route path="/login" element={<LoginPage />} />
-              <Route path="/s/:code" element={<SchoolCodeLoginPage />} />
               <Route path="/super-admin-login" element={<SuperAdminLoginPage />} />
 
               <Route path="/dashboard/schooladmin" element={<ProtectedRoute allowedRoles={['school_admin', 'super_admin']}><AdminLayout /></ProtectedRoute>}>
@@ -185,6 +181,8 @@ function App() {
                 <Route path="admin/settings" element={<TertiarySettingsPage />} />
 
                 <Route path="lecturer" element={<TertiaryLecturerDashboard />} />
+                <Route path="office-records" element={<TertiaryOfficeRecordsPage />} />
+                <Route path="transcript" element={<TertiaryTranscriptPage />} />
                 <Route path="lecturer/results" element={<TertiaryResultsEntry />} />
                 <Route path="lecturer/live-lectures" element={<TertiaryLiveLecturesPage />} />
                 <Route path="lecturer/exams" element={<TertiaryExamsPage />} />

@@ -1,5 +1,6 @@
 import { useState, useEffect, useCallback } from 'react'
 import { dbProxy } from '../../lib/dbProxy'
+import { scopeCourses } from '../../lib/officeScope'
 import { useAuth } from '../../contexts/AuthContext'
 import { CheckCircle2, AlertCircle, Loader2, X, FileText } from 'lucide-react'
 
@@ -36,12 +37,13 @@ export default function TertiaryPublishResultsPage() {
     try {
       const responses: any[] = await Promise.all([
         dbProxy.from('uni_semesters').select('*').eq('school_id', schoolId).order('created_at', { ascending: false }),
-        dbProxy.from('uni_courses').select('id, course_code, course_title').eq('school_id', schoolId).order('course_code'),
+        dbProxy.from('uni_courses').select('id, course_code, course_title, department_id').eq('school_id', schoolId).order('course_code'),
       ])
       for (const r of responses) { if (r.error) throw r.error }
       const sems = responses[0].data || []
       setSemesters(sems)
-      setCourses(responses[1].data || [])
+      const deptRes: any = await dbProxy.from('uni_departments').select('*').eq('school_id', schoolId)
+      setCourses(scopeCourses(user, responses[1].data || [], deptRes.data || []))
       const current = sems.find((s: any) => s.is_current)
       setSemesterId((prev) => prev || (current ? current.id : (sems[0] ? sems[0].id : '')))
     } catch (e: any) {
@@ -61,13 +63,14 @@ export default function TertiaryPublishResultsPage() {
         .select('id, course_id, grade, total_score, is_published')
         .eq('school_id', schoolId).eq('semester_id', semesterId)
       if (res.error) throw res.error
-      setResults(res.data || [])
+      const allowed = new Set(courses.map((c: any) => c.id))
+      setResults(['hod','dean'].includes(user?.office || '') ? (res.data || []).filter((r: any) => allowed.has(r.course_id)) : (res.data || []))
     } catch (e: any) {
       setError(e?.message || 'Failed to load results')
     } finally {
       setLoadingResults(false)
     }
-  }, [schoolId, semesterId])
+  }, [schoolId, semesterId, courses])
 
   useEffect(() => { loadResults() }, [loadResults])
 

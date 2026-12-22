@@ -130,7 +130,7 @@ export default function TeacherLayout() {
 
   const handleLogout = async () => {
     try { await logout() } catch {}
-    navigate('/login-method')
+    navigate('/')
   }
 
   const isActive = (to: string): boolean => {

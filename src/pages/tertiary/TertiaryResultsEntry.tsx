@@ -1,5 +1,6 @@
 import { useState, useEffect, useCallback } from 'react'
 import { dbProxy } from '../../lib/dbProxy'
+import { scopeCourses } from '../../lib/officeScope'
 import { useAuth } from '../../contexts/AuthContext'
 import { computeProgrammeResult } from '../../utils/tertiaryGrading'
 import type { ProgrammeType } from '../../utils/tertiaryGrading'
@@ -25,7 +26,10 @@ export default function UniResultsEntry() {
 
   const [selectedSemester, setSelectedSemester] = useState('')
   const [selectedCourse, setSelectedCourse] = useState('')
-  const [scoreDraft, setScoreDraft] = useState<Record<string, string>>({})
+  const [caDraft, setCaDraft] = useState<Record<string, string>>({})
+  const [examDraft, setExamDraft] = useState<Record<string, string>>({})
+  const [caMax, setCaMax] = useState(40)
+  const examMax = 100 - caMax
   const [saving, setSaving] = useState(false)
 
   const loadInitial = useCallback(async () => {
@@ -41,10 +45,11 @@ export default function UniResultsEntry() {
       const rawCourses = courseRes.data || []
       const hasAssignment = rawCourses.some((c: any) => Boolean(c.lecturer_id) || Boolean(c.teacher_id))
       const scopedCourses =
-        user?.role === 'teacher' && lecturerId && hasAssignment
+        user?.role === 'teacher' && ['lecturer','project_supervisor'].includes(user?.office || 'lecturer') && lecturerId && hasAssignment
           ? rawCourses.filter((c: any) => c.lecturer_id === lecturerId || c.teacher_id === lecturerId)
           : rawCourses
-      setCourses(scopedCourses)
+      const deptRes: any = await dbProxy.from('uni_departments').select('*').eq('school_id', schoolId)
+      setCourses(scopeCourses(user, scopedCourses, deptRes.data || []))
       if (schoolRes.data && schoolRes.data[0]) setSchoolType(schoolRes.data[0].school_type || 'university')
       // Auto-select current semester if exists
       const current = (semRes.data || []).find((s: any) => s.is_current)
@@ -63,7 +68,7 @@ export default function UniResultsEntry() {
     if (!selectedSemester || !selectedCourse) {
       setEnrollments([])
       setExistingResults([])
-      setScoreDraft({})
+      setCaDraft({}); setExamDraft({})
       return
     }
     try {
@@ -74,13 +79,15 @@ export default function UniResultsEntry() {
       setEnrollments(enrRes.data || [])
       setExistingResults(resRes.data || [])
       // Pre-fill draft from existing results
-      const draft: Record<string, string> = {}
+      const ca: Record<string, string> = {}
+      const ex: Record<string, string> = {}
       for (const r of (resRes.data || [])) {
-        if (r.student_id && r.total_score !== null && r.total_score !== undefined) {
-          draft[r.student_id] = String(r.total_score)
+        if (r.student_id && (Number(r.ca_score) > 0 || Number(r.exam_score) > 0)) {
+          ca[r.student_id] = String(r.ca_score ?? '')
+          ex[r.student_id] = String(r.exam_score ?? '')
         }
       }
-      setScoreDraft(draft)
+      setCaDraft(ca); setExamDraft(ex)
     } catch (e: any) {
       setError(e?.message || 'Failed to load enrollments')
     }
@@ -128,10 +135,13 @@ dbProxy.from('uni_profiles').select('student_id, programme_type').eq('school_id'
     try {
       const toUpsert: any[] = []
       for (const enr of enrollments) {
-        const raw = scoreDraft[enr.student_id]
-        if (raw === undefined || raw === '') continue
-        const score = Number(raw)
-        if (isNaN(score) || score < 0 || score > 100) {
+        const caRaw = caDraft[enr.student_id]
+        const exRaw = examDraft[enr.student_id]
+        if ((caRaw === undefined || caRaw === '') && (exRaw === undefined || exRaw === '')) continue
+        const caScore = Number(caRaw || 0)
+        const examScore = Number(exRaw || 0)
+        const score = caScore + examScore
+        if (isNaN(caScore) || isNaN(examScore) || caScore < 0 || caScore > caMax || examScore < 0 || examScore > examMax) {
           setError(`Invalid score for student ${studentsMap[enr.student_id]?.admission_no || enr.student_id}`)
           setSaving(false)
           return
@@ -148,12 +158,14 @@ dbProxy.from('uni_profiles').select('student_id, programme_type').eq('school_id'
           course_id: selectedCourse,
           semester_id: selectedSemester,
           programme_type: programmeType,
+          ca_score: caScore,
+          exam_score: examScore,
           total_score: score,
           grade,
           grade_point: isIjmb ? 0 : gradePoint,
           quality_points: isIjmb ? 0 : qualityPoints,
           recorded_by: user?.id,
-          is_published: false,
+          is_published: Boolean(existingResults.find((r: any) => r.student_id === enr.student_id)?.is_published),
         })
       }
       if (toUpsert.length === 0) {
@@ -328,13 +340,14 @@ dbProxy.from('uni_profiles').select('student_id, programme_type').eq('school_id'
               <p className="mt-2 text-sm text-slate-500 max-w-xs mx-auto">Add enrollments for this course/semester first.</p>
             </div>
           ) : (
+            <><div className="flex items-center gap-2 px-4 py-3 bg-violet-50 text-sm"><span className="font-semibold text-slate-700">CA weight</span><select value={caMax} onChange={e => setCaMax(Number(e.target.value))} className="border border-slate-200 rounded-md px-2 py-1 bg-white"><option value={30}>CA 30 / Exam 70</option><option value={40}>CA 40 / Exam 60</option></select><span className="text-slate-500">Total auto sums to 100</span></div>
             <div className="overflow-x-auto">
               <table className="w-full text-sm">
                 <thead className="bg-slate-50 text-slate-600 text-[10px] uppercase tracking-wider font-semibold">
                   <tr>
                     <th className="px-5 py-3 text-left">Student</th>
                     <th className="px-3 py-3 text-left">Matric No</th>
-                    <th className="px-3 py-3 text-center w-32">Score (0–100)</th>
+                    <th className="px-3 py-3 text-center w-24">CA (0-{caMax})</th><th className="px-3 py-3 text-center w-24">Exam (0-{examMax})</th><th className="px-3 py-3 text-center w-20">Total</th>
                     <th className="px-3 py-3 text-center w-16">Grade</th>
                     {isIjmb ? (
                       <>
@@ -356,9 +369,10 @@ dbProxy.from('uni_profiles').select('student_id, programme_type').eq('school_id'
                     const name = student ? `${student.first_name} ${student.last_name}` : '—'
                     const admNo = student?.admission_no || '—'
                     const rowProg: ProgrammeType = studentProgrammeMap[enr.student_id] || programmeType
-                    const raw = scoreDraft[enr.student_id] ?? ''
-                    const score = Number(raw)
-                    const validScore = raw !== '' && !isNaN(score) && score >= 0 && score <= 100
+                    const caRaw = caDraft[enr.student_id] ?? ''
+                    const exRaw = examDraft[enr.student_id] ?? ''
+                    const score = Number(caRaw || 0) + Number(exRaw || 0)
+                    const validScore = (caRaw !== '' || exRaw !== '') && !isNaN(score) && Number(caRaw || 0) <= caMax && Number(exRaw || 0) <= examMax && score >= 0 && score <= 100
                     const computed = validScore
                       ? computeProgrammeResult({ score, creditUnits, schoolType, programmeType: rowProg })
                       : null
@@ -379,18 +393,9 @@ dbProxy.from('uni_profiles').select('student_id, programme_type').eq('school_id'
                       <tr key={enr.id || i} className="hover:bg-slate-50/50 transition">
                         <td className="px-5 py-3 font-semibold text-slate-900">{name}</td>
                         <td className="px-3 py-3 text-slate-600">{admNo}</td>
-                        <td className="px-3 py-3">
-                          <input
-                            type="number"
-                            min={0}
-                            max={100}
-                            step={0.5}
-                            value={raw}
-                            onChange={e => setScoreDraft(prev => ({ ...prev, [enr.student_id]: e.target.value }))}
-                            placeholder="—"
-                            className="w-full px-2 py-1.5 border border-slate-200 rounded-md text-sm text-center text-slate-900 focus:border-violet-500 focus:ring-2 focus:ring-violet-100 outline-none transition"
-                          />
-                        </td>
+                        <td className="px-3 py-3"><input type="number" min={0} max={caMax} step={0.5} value={caRaw} onChange={e => setCaDraft(prev => ({ ...prev, [enr.student_id]: e.target.value }))} placeholder="CA" className="w-full px-2 py-1.5 border border-slate-200 rounded-md text-sm text-center text-slate-900 focus:border-violet-500 outline-none" /></td>
+                        <td className="px-3 py-3"><input type="number" min={0} max={examMax} step={0.5} value={exRaw} onChange={e => setExamDraft(prev => ({ ...prev, [enr.student_id]: e.target.value }))} placeholder="Exam" className="w-full px-2 py-1.5 border border-slate-200 rounded-md text-sm text-center text-slate-900 focus:border-violet-500 outline-none" /></td>
+                        <td className="px-3 py-3 text-center font-bold text-slate-900">{validScore ? score : (existing?.total_score ?? '—')}</td>
                         <td className="px-3 py-3 text-center">
                           {activeGrade ? (
                             <span className={`inline-flex items-center justify-center w-8 h-8 rounded-full text-xs font-bold ${
@@ -435,7 +440,7 @@ dbProxy.from('uni_profiles').select('student_id, programme_type').eq('school_id'
                   })}
                 </tbody>
               </table>
-            </div>
+            </div></>
           )}
         </div>
       ) : (

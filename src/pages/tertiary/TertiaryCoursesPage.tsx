@@ -1,5 +1,6 @@
 import { useState, useEffect, useCallback } from 'react'
 import { dbProxy } from '../../lib/dbProxy'
+import { scopeCourses } from '../../lib/officeScope'
 import { useAuth } from '../../contexts/AuthContext'
 import type { ProgrammeType } from '../../utils/tertiaryGrading'
 import {
@@ -166,7 +167,8 @@ try {
     assigned_lecturer_id: course.lecturer_id || course.teacher_id || linkByCourse[course.id] || '',
   }))
 
-  setCourses(enrichedCourses)
+  const deptRes: any = await dbProxy.from('uni_departments').select('*').eq('school_id', schoolId)
+  setCourses(scopeCourses(user, enrichedCourses, deptRes.data || []))
   setSemesters(sRes.data || [])
   setTeachers(tRes.data || [])
 } catch (e: any) {

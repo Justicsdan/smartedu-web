@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useState } from 'react'
 import { Printer, Search } from 'lucide-react'
 import { dbProxy } from '../../lib/dbProxy'
+import { scopeCourses, scopeProfiles } from '../../lib/officeScope'
 import { useAuth } from '../../contexts/AuthContext'
 import { computeProgrammeResult, type ProgrammeType } from '../../utils/tertiaryGrading'
 
@@ -205,7 +206,7 @@ export default function TertiaryBroadsheetPage({ schoolId: propSchoolId, schoolN
             .order('last_name'),
           dbProxy
             .from('uni_profiles')
-            .select('id, student_id, programme_id, matric_number, faculty, department, current_level, programme_type')
+            .select('id, student_id, programme_id, matric_number, faculty, department, department_id, current_level, programme_type')
             .eq('school_id', schoolId),
           dbProxy
             .from('uni_programmes')
@@ -238,11 +239,15 @@ export default function TertiaryBroadsheetPage({ schoolId: propSchoolId, schoolN
         )
         const safeResults = toArray<ResultRow>(resRows?.data)
 
-        setStudents(safeStudents)
-        setProfiles(safeProfiles)
+        const deptRes: any = await dbProxy.from('uni_departments').select('*').eq('school_id', schoolId)
+        const scopedProfiles = scopeProfiles(user, safeProfiles as any[], deptRes.data || [])
+        const scopedStudentIds = new Set(scopedProfiles.map((x: any) => x.student_id))
+        const isScoped = ['hod','dean'].includes(user?.office || '')
+        setStudents(isScoped ? safeStudents.filter((x: any) => scopedStudentIds.has(x.id)) : safeStudents)
+        setProfiles(scopedProfiles as any)
         setProgrammes(safeProgrammes)
-        setCourses(safeCourses)
-        setResults(safeResults)
+        setCourses(scopeCourses(user, safeCourses as any[], deptRes.data || []) as any)
+        setResults(isScoped ? safeResults.filter((x: any) => scopedStudentIds.has(x.student_id)) : safeResults)
 
         try {
           const [semRes, schRes] = await Promise.all([

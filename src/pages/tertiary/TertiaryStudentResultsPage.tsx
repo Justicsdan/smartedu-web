@@ -34,7 +34,7 @@ export default function TertiaryStudentResultsPage() {
     setLoading(true); setError('')
     try {
       const responses: any[] = await Promise.all([
-        dbProxy.from('uni_results').select('*').eq('student_id', studentId),
+        dbProxy.from('uni_results').select('*').eq('student_id', studentId).eq('is_published', true),
         dbProxy.from('uni_courses').select('*').eq('school_id', schoolId),
         dbProxy.from('uni_semesters').select('*').eq('school_id', schoolId),
         dbProxy.from('uni_profiles').select('*').eq('student_id', studentId),
@@ -54,7 +54,7 @@ export default function TertiaryStudentResultsPage() {
         setInstitutionType(responses[4].data[0].school_type || 'university')
       }
       const studentRows = responses[5]?.data || []
-      setPassportUrl(studentRows[0]?.passport_url || null)
+      setPassportUrl(studentRows[0]?.passport_url || user?.passport_url || null)
       if (responses[6]?.data && responses[6].data[0]) {
         setInstSettings(responses[6].data[0])
       }
@@ -278,7 +278,9 @@ export default function TertiaryStudentResultsPage() {
   return (
     <div className="px-4 sm:px-6 py-6 max-w-5xl mx-auto space-y-5">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <div>
+        <div className="flex items-center gap-4">
+          {passportUrl ? <img src={passportUrl} alt="Student passport" className="w-16 h-20 object-cover rounded-xl border-2 border-violet-200 shadow" /> : <div className="w-16 h-20 rounded-xl bg-violet-100 flex items-center justify-center text-violet-700 font-bold text-xl">{displayName.slice(0,1)}</div>}
+          <div>
           <h1 className="text-2xl font-bold bg-gradient-to-r from-violet-700 to-purple-600 bg-clip-text text-transparent">My Results</h1>
           <p className="text-sm text-slate-500 mt-1">
             {displayName}
@@ -288,6 +290,7 @@ export default function TertiaryStudentResultsPage() {
             {profile?.current_level ? ' | ' + profile.current_level + ' Level' : ''}
             {autoSessionName ? ' | ' + autoSessionName : ''}
           </p>
+          </div>
         </div>
         <button
           type="button"
@@ -313,7 +316,7 @@ export default function TertiaryStudentResultsPage() {
           className="print:hidden inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-violet-700 text-white text-sm font-semibold hover:bg-violet-800 transition"
         >
           <Printer size={16} />
-          Download Result PDF
+          Download Result
         </button>
       </div>
 

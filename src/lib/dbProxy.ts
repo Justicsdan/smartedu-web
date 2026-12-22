@@ -224,7 +224,7 @@ class DbProxyBuilder {
       if (res.status === 401 && (json.error === 'Invalid or expired token' || json.error === 'Missing authorization token')) {
         localStorage.removeItem('smartedu_token')
         localStorage.removeItem('smartedu_user')
-        window.location.href = '/login-method'
+        window.location.href = '/'
         return { data: null, error: { message: 'Session expired. Please log in again.' } }
       }
       if (!res.ok) {

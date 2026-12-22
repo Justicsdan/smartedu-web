@@ -1,5 +1,6 @@
 import { useState, useEffect, useCallback } from 'react'
 import { dbProxy } from '../../lib/dbProxy'
+import { scopeCourses, scopeProfiles } from '../../lib/officeScope'
 import { useAuth } from '../../contexts/AuthContext'
 import { computeIjmbSubjectPoints } from '../../utils/tertiaryGrading'
 import type { ProgrammeType } from '../../utils/tertiaryGrading'
@@ -40,17 +41,21 @@ export default function TertiaryStudentsPage() {
       const [stuRes, profRes, crsRes, enrRes, resRes, progRes] = await Promise.all([
         dbProxy.from('students').select('id, school_id, first_name, last_name, middle_name, admission_no, gender, is_active, parent_phone, parent_email, programme_type').eq('school_id', schoolId).order('first_name'),
         dbProxy.from('uni_profiles').select('*').eq('school_id', schoolId),
-        dbProxy.from('uni_courses').select('id, course_code, course_title, credit_units, level, programme_type').eq('school_id', schoolId).order('course_code'),
+        dbProxy.from('uni_courses').select('id, course_code, course_title, credit_units, level, programme_type, department_id').eq('school_id', schoolId).order('course_code'),
         dbProxy.from('uni_enrollments').select('id, student_id, course_id, status').eq('school_id', schoolId).eq('status', 'registered'),
         dbProxy.from('uni_results').select('student_id, course_id, total_score, grade_point, quality_points, is_published, programme_type').eq('school_id', schoolId),
         dbProxy.from('uni_programmes').select('id, name, code, award_type').eq('school_id', schoolId).order('name'),
       ])
-      setStudents(stuRes.data || [])
-      setProfiles(profRes.data || [])
+      const deptRes: any = await dbProxy.from('uni_departments').select('*').eq('school_id', schoolId)
+      const scopedProfiles = scopeProfiles(user, profRes.data || [], deptRes.data || [])
+      const scopedStudentIds = new Set(scopedProfiles.map((x: any) => x.student_id))
+      const isScoped = ['hod','dean'].includes(user?.office || '')
+      setStudents(isScoped ? (stuRes.data || []).filter((x: any) => scopedStudentIds.has(x.id)) : (stuRes.data || []))
+      setProfiles(scopedProfiles)
       setProgrammes(progRes.data || [])
-      setCourses(crsRes.data || [])
+      setCourses(scopeCourses(user, crsRes.data || [], deptRes.data || []))
       setEnrollments(enrRes.data || [])
-      setResults(resRes.data || [])
+      setResults(isScoped ? (resRes.data || []).filter((x: any) => scopedStudentIds.has(x.student_id)) : (resRes.data || []))
     } catch (e: any) {
       setError(e?.message || 'Failed to load')
     } finally {

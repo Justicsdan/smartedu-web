@@ -50,7 +50,7 @@ export default function UniStudentDashboard() {
     setLoading(true); setError('')
     try {
       const [resultsRes, coursesRes, profileRes, enrollRes, semRes] = await Promise.all([
-        dbProxy.from('uni_results').select('*').eq('student_id', studentId).order('created_at', { ascending: false }),
+        dbProxy.from('uni_results').select('*').eq('student_id', studentId).eq('is_published', true).order('created_at', { ascending: false }),
         dbProxy.from('uni_courses').select('*').eq('school_id', schoolId).order('course_code'),
         dbProxy.from('uni_profiles').select('*').eq('student_id', studentId),
         dbProxy.from('uni_enrollments').select('*').eq('student_id', studentId).eq('status', 'registered'),

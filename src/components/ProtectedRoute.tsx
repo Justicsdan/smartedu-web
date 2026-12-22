@@ -27,7 +27,7 @@ export default function ProtectedRoute({ allowedRoles, children }: Props) {
       const target = role === 'student' ? '/dashboard/student'
         : role === 'teacher' ? '/dashboard/teacher'
         : role === 'school_admin' || role === 'schooladmin' ? '/dashboard/schooladmin'
-        : '/login-method'
+        : '/'
       return <Navigate to={target} replace />
     }
   }

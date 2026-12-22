@@ -134,7 +134,7 @@ export default function HomePage() {
           </nav>
 
           <div className="hidden md:flex items-center gap-2">
-            <button onClick={() => navigate('/login-method')}
+            <button onClick={() => document.getElementById('login')?.scrollIntoView({ behavior: 'smooth', block: 'center' })}
               className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-slate-900 hover:bg-slate-800 text-white text-sm font-semibold shadow-sm hover:shadow-md transition-all">
               Sign in<ArrowRight size={14} strokeWidth={2.4} />
             </button>
@@ -154,7 +154,7 @@ export default function HomePage() {
                 {item.label}
               </a>
             ))}
-            <button onClick={() => { setMobileMenuOpen(false); navigate('/login-method') }}
+            <button onClick={() => { setMobileMenuOpen(false); setTimeout(() => document.getElementById('login')?.scrollIntoView({ behavior: 'smooth', block: 'center' }), 50) }}
               className="w-full mt-2 px-4 py-2 rounded-lg bg-slate-900 text-white text-sm font-semibold">
               Sign in
             </button>
@@ -190,15 +190,15 @@ export default function HomePage() {
               Manage results, attendance, fees, CBT exams, and live classes — all under your school's brand.
             </p>
 
-            <div className="mt-8 flex flex-col sm:flex-row items-center justify-center gap-3">
-              <button onClick={() => navigate('/login-method')}
+            <div id="login" className="mt-8 flex flex-col sm:flex-row items-center justify-center gap-3 scroll-mt-32">
+              <button onClick={() => navigate('/login', { state: { role: 'Student' } })}
                 className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-6 py-3 rounded-xl bg-white text-slate-900 font-semibold text-sm shadow-lg hover:shadow-xl hover:scale-[1.02] transition-all">
-                Get Started<ArrowRight size={15} strokeWidth={2.4} />
+                Student Login<ArrowRight size={15} strokeWidth={2.4} />
               </button>
-              <a href="#features"
-                className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-6 py-3 rounded-xl bg-white/5 hover:bg-white/10 border border-white/10 text-white font-semibold text-sm backdrop-blur-sm transition">
-                Explore features
-              </a>
+              <button onClick={() => navigate('/login', { state: { role: 'Staff' } })}
+                className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-6 py-3 rounded-xl bg-blue-600 text-white font-semibold text-sm shadow-lg hover:shadow-xl hover:scale-[1.02] transition-all">
+                Staff Login<ArrowRight size={15} strokeWidth={2.4} />
+              </button>
             </div>
           </div>
 
@@ -459,7 +459,7 @@ export default function HomePage() {
                   Sign in to access your portal, or contact us to set up your school.
                 </p>
                 <div className="mt-8 flex flex-col sm:flex-row items-center justify-center gap-3">
-                  <button onClick={() => navigate('/login-method')}
+                  <button onClick={() => document.getElementById('login')?.scrollIntoView({ behavior: 'smooth', block: 'center' })}
                     className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-6 py-3 rounded-xl bg-white text-slate-900 font-semibold text-sm shadow-lg hover:bg-slate-100 hover:scale-[1.02] transition-all">
                     Sign in<ArrowRight size={15} strokeWidth={2.4} />
                   </button>
@@ -530,7 +530,7 @@ export default function HomePage() {
             <div>
               <h4 className="text-xs font-bold uppercase tracking-wider text-white/40 mb-4">Product</h4>
               <ul className="space-y-2.5">
-                <li><a href="#features" className="text-sm text-white/70 hover:text-white transition">Features</a></li>
+                <li></li>
                 <li><a href="#grading" className="text-sm text-white/70 hover:text-white transition">Grading</a></li>
                 <li><a href="#roles" className="text-sm text-white/70 hover:text-white transition">Portals</a></li>
                 <li><a href="#how-it-works" className="text-sm text-white/70 hover:text-white transition">How it works</a></li>
@@ -542,7 +542,7 @@ export default function HomePage() {
               <ul className="space-y-2.5">
                 <li><a href="#how-it-works" className="text-sm text-white/70 hover:text-white transition">About</a></li>
                 <li><a href="mailto:support@smartedudh.com" className="text-sm text-white/70 hover:text-white transition">Contact</a></li>
-                <li><a href="#features" className="text-sm text-white/70 hover:text-white transition">Blog</a></li>
+                <li></li>
                 <li><a href="mailto:support@smartedudh.com?subject=SmartEdu%20Careers" className="text-sm text-white/70 hover:text-white transition">Careers</a></li>
               </ul>
             </div>

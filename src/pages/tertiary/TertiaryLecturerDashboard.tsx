@@ -61,6 +61,16 @@ const QUICK_ACTIONS = [
   },
 ]
 
+const OFFICE_ACTIONS: Record<string, any[]> = {
+  bursar: [{ title: 'Fees and Payments', description: 'Monitor tuition and payments.', path: '/dashboard/tertiary/admin/fees', icon: FileText }, { title: 'Students', description: 'Check student records.', path: '/dashboard/tertiary/admin/students', icon: Users }],
+  accountant: [{ title: 'Fees and Payments', description: 'Record and monitor payments.', path: '/dashboard/tertiary/admin/fees', icon: FileText }, { title: 'Students', description: 'Check student records.', path: '/dashboard/tertiary/admin/students', icon: Users }],
+  exam_officer: [{ title: 'Enter Results', description: 'Oversee result entry.', path: '/dashboard/tertiary/admin/results', icon: FileText }, { title: 'Publish Results', description: 'Publish approved results.', path: '/dashboard/tertiary/admin/publish', icon: ClipboardCheck }, { title: 'Broadsheet', description: 'View broadsheet.', path: '/dashboard/tertiary/admin/broadsheet', icon: ClipboardList }],
+  admission_officer: [{ title: 'Students', description: 'Admitted student records.', path: '/dashboard/tertiary/admin/students', icon: Users }, { title: 'Enrollments', description: 'Course enrollments.', path: '/dashboard/tertiary/admin/enrollments', icon: ClipboardList }],
+  records_officer: [{ title: 'Students', description: 'Student records.', path: '/dashboard/tertiary/admin/students', icon: Users }, { title: 'Enrollments', description: 'Course enrollments.', path: '/dashboard/tertiary/admin/enrollments', icon: ClipboardList }],
+  ict_officer: [{ title: 'Courses', description: 'Course setup support.', path: '/dashboard/tertiary/admin/courses', icon: BookOpen }, { title: 'Settings', description: 'Institution settings.', path: '/dashboard/tertiary/admin/settings', icon: ClipboardList }],
+}
+const RECORD_OFFICES = ['hostel_officer','librarian','clinic_officer','payroll_officer','transcript_officer','student_affairs']
+
 export default function TertiaryLecturerDashboard() {
   const { user } = useAuth() as { user: any }
   const schoolId: string = user?.school_id || user?.schoolId || (user?.role === 'school_admin' ? user?.id : '') || ''
@@ -98,14 +108,14 @@ export default function TertiaryLecturerDashboard() {
         (c) => Boolean(c.lecturer_id) || Boolean(c.teacher_id)
       )
       const assigned =
-        lecturerId && hasAssignmentField
+        lecturerId && hasAssignmentField && ['lecturer','project_supervisor'].includes(user?.office || 'lecturer')
           ? allCourses.filter(
               (c) => c.lecturer_id === lecturerId || c.teacher_id === lecturerId
             )
           : allCourses
 
       setCourses(assigned)
-      setFilteredByLecturer(Boolean(lecturerId && hasAssignmentField))
+      setFilteredByLecturer(Boolean(lecturerId && hasAssignmentField && ['lecturer','project_supervisor'].includes(user?.office || 'lecturer')))
       setEnrollments(activeEnrollments)
     } catch (err: any) {
       setError(err?.message || 'Failed to load lecturer dashboard.')
@@ -146,7 +156,7 @@ export default function TertiaryLecturerDashboard() {
         <div>
           <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold bg-violet-100 text-violet-700 mb-2">
             <GraduationCap size={14} />
-            Tertiary Lecturer Workspace
+            {String(user?.office || 'lecturer').replace(/_/g,' ').replace(/\b\w/g, (c: string) => c.toUpperCase())} Portal
           </span>
           <h1 className="text-2xl sm:text-3xl font-bold text-slate-900 tracking-tight">
             Welcome, {displayName}
@@ -216,7 +226,7 @@ export default function TertiaryLecturerDashboard() {
       <section className="space-y-3">
         <h2 className="text-sm font-bold uppercase tracking-wider text-slate-600">Quick Actions</h2>
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
-          {QUICK_ACTIONS.map((action) => {
+          {(OFFICE_ACTIONS[user?.office] || (RECORD_OFFICES.includes(user?.office) ? [{ title: 'Office Records', description: 'Work records for your office.', path: '/dashboard/tertiary/office-records', icon: ClipboardList }, { title: 'Students', description: 'Check student records.', path: '/dashboard/tertiary/admin/students', icon: Users }] : QUICK_ACTIONS)).map((action: any) => {
             const Icon = action.icon
             return (
               <Link

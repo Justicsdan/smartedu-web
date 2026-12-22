@@ -415,24 +415,19 @@ export async function printTertiaryResultSlip(payload: TertiaryResultSlipPayload
 
   const blob = new Blob([html], { type: 'text/html' })
   const url = URL.createObjectURL(blob)
-  const win = window.open(url, '_blank')
-  if (!win) {
-    const iframe = document.createElement('iframe')
-    iframe.style.position = 'fixed'
-    iframe.style.right = '0'
-    iframe.style.bottom = '0'
-    iframe.style.width = '0'
-    iframe.style.height = '0'
-    iframe.style.border = '0'
-    iframe.src = url
-    document.body.appendChild(iframe)
-    iframe.onload = () => {
-      setTimeout(() => {
-        try { iframe.contentWindow?.print() } catch {}
-      }, 500)
-    }
-    setTimeout(() => URL.revokeObjectURL(url), 60000)
-    return
+  const iframe = document.createElement('iframe')
+  iframe.style.position = 'fixed'
+  iframe.style.right = '0'
+  iframe.style.bottom = '0'
+  iframe.style.width = '0'
+  iframe.style.height = '0'
+  iframe.style.border = '0'
+  iframe.src = url
+  document.body.appendChild(iframe)
+  iframe.onload = () => {
+    setTimeout(() => {
+      try { iframe.contentWindow?.focus(); iframe.contentWindow?.print() } catch {}
+      setTimeout(() => { iframe.remove(); URL.revokeObjectURL(url) }, 60000)
+    }, 600)
   }
-  setTimeout(() => URL.revokeObjectURL(url), 60000)
 }

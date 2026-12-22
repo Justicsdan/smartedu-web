@@ -103,6 +103,8 @@ export default function AddStudentModal({
   }
 
   const generatePin = () => String(Math.floor(1000 + Math.random() * 9000))
+  const generatePassword = () => 'Stud@' + String(Math.floor(Math.random() * 1000000)).padStart(6, '0') + '!'
+  const isTertiary = typeof window !== 'undefined' && window.location.pathname.startsWith('/dashboard/tertiary')
 
   const pickAndUploadPassport = async () => {
     if (uploading) return
@@ -176,7 +178,8 @@ export default function AddStudentModal({
         parent_occupation: form.parent_occupation.trim() || null,
         home_address: form.home_address.trim() || null,
         passport_url: passportUrl || null,
-        pin: generatePin(),
+        pin: isTertiary ? null : generatePin(),
+        password: isTertiary ? generatePassword() : null,
         is_active: true,
         graduation_status: 'active',
       }
@@ -210,7 +213,7 @@ export default function AddStudentModal({
             </div>
             <div className="flex-1">
               <h2 className="text-lg font-bold text-gray-900 tracking-tight">Add New Student</h2>
-              <p className="text-[13px] text-gray-400">PIN auto-generated on save</p>
+              <p className="text-[13px] text-gray-400">{isTertiary ? 'Password auto-generated on save' : 'PIN auto-generated on save'}</p>
             </div>
             <button onClick={onClose} className="p-1 text-gray-400 hover:text-gray-600">
               <X size={22} />

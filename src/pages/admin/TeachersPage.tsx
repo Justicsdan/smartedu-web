@@ -32,6 +32,19 @@ function teacherName(t: Teacher): string {
   return [t.first_name, t.last_name].filter(Boolean).join(' ').trim()
 }
 
+const Field = ({ label, value, onChange, placeholder, type = 'text', required, maxRows }: any) => (
+  <div>
+    <label className="text-xs text-slate-600 font-medium">{label}{required && <span className="text-red-500"> *</span>}</label>
+    {maxRows ? (
+      <textarea value={value} onChange={(e) => onChange(e.target.value)} rows={maxRows} placeholder={placeholder}
+        className="mt-1 w-full px-3 py-2.5 rounded-lg border border-slate-200 bg-white text-sm text-slate-900 focus:border-blue-500 focus:ring-2 focus:ring-blue-100 outline-none transition" />
+    ) : (
+      <input type={type} value={value} onChange={(e) => onChange(e.target.value)} placeholder={placeholder}
+        className="mt-1 w-full h-11 px-3 py-2.5 rounded-lg border border-slate-200 bg-white text-sm text-slate-900 focus:border-blue-500 focus:ring-2 focus:ring-blue-100 outline-none transition" />
+    )}
+  </div>
+)
+
 export default function TeachersPage() {
   const { user } = useAuth()
   const location = useLocation()
@@ -518,18 +531,6 @@ function AddTeacherModal({ classes, schoolId, onClose, onSaved }: { classes: Sch
     } catch (e: any) { setError('Save failed: ' + e.message); setSaving(false) }
   }
 
-  const Field = ({ label, value, onChange, placeholder, type = 'text', required, maxRows }: any) => (
-    <div>
-      <label className="text-xs text-slate-600 font-medium">{label}{required && <span className="text-red-500"> *</span>}</label>
-      {maxRows ? (
-        <textarea value={value} onChange={(e) => onChange(e.target.value)} rows={maxRows} placeholder={placeholder}
-          className="mt-1 w-full px-3 py-2.5 rounded-lg border border-slate-200 bg-white text-sm text-slate-900 focus:border-blue-500 focus:ring-2 focus:ring-blue-100 outline-none transition" />
-      ) : (
-        <input type={type} value={value} onChange={(e) => onChange(e.target.value)} placeholder={placeholder}
-          className="mt-1 w-full h-11 px-3 py-2.5 rounded-lg border border-slate-200 bg-white text-sm text-slate-900 focus:border-blue-500 focus:ring-2 focus:ring-blue-100 outline-none transition" />
-      )}
-    </div>
-  )
 
   return (
     <div className="fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-50 flex items-end sm:items-center justify-center sm:p-4" onClick={onClose}>

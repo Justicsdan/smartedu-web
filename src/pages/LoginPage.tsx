@@ -15,6 +15,7 @@ const HIGHER_ED_TYPES = ['university', 'polytechnic', 'college_of_education', 'm
 function getRoleConfig(role: string) {
   switch (role) {
     case 'Student': return { color: '#10b981', colorRgb: '16,185,129', icon: School, fieldOneLabel: 'Matric / Admission Number', fieldTwoLabel: 'Password / PIN', fieldOneIcon: IdCard, isFieldTwoPassword: true, dashboard: '/dashboard/student' }
+    case 'Staff': return { color: '#3b82f6', colorRgb: '59,130,246', icon: Shield, fieldOneLabel: 'Username', fieldTwoLabel: 'Password', fieldOneIcon: User, isFieldTwoPassword: true, dashboard: '/dashboard/schooladmin' }
     case 'School Admin': return { color: '#3b82f6', colorRgb: '59,130,246', icon: Shield, fieldOneLabel: 'Username', fieldTwoLabel: 'Password', fieldOneIcon: User, isFieldTwoPassword: true, dashboard: '/dashboard/schooladmin' }
     case 'Teacher': return { color: '#f59e0b', colorRgb: '245,158,11', icon: User, fieldOneLabel: 'Username', fieldTwoLabel: 'Password', fieldOneIcon: User, isFieldTwoPassword: true, dashboard: '/dashboard/teacher' }
     case 'Super Admin': return { color: '#8b5cf6', colorRgb: '139,92,246', icon: Shield, fieldOneLabel: 'Username', fieldTwoLabel: 'Password', fieldOneIcon: User, isFieldTwoPassword: true, dashboard: '/dashboard/superadmin' }
@@ -53,7 +54,8 @@ export default function LoginPage() {
     }
     setIsLoading(true); setErrorMessage(null)
     try {
-      const authRole = role === 'School Admin' ? 'school_admin'
+      const authRole = role === 'Staff' ? 'staff'
+        : role === 'School Admin' ? 'school_admin'
         : role === 'Super Admin' ? 'super_admin'
         : role === 'Teacher' ? 'teacher'
         : 'student'
@@ -83,12 +85,13 @@ export default function LoginPage() {
       }
 
       // Store token + user via AuthContext (persists to localStorage)
-      await login(data.token, { ...data.user, role: authRole })
+      const actualRole = data.user.role || authRole
+      await login(data.token, { ...data.user, role: actualRole })
 
       // For school_admin / student of a higher-ed school, route to university portal.
       // Need to fetch school_type via dbProxy using the new token.
-      let target = config.dashboard
-      if (authRole === 'school_admin' || authRole === 'teacher' || authRole === 'student') {
+      let target = actualRole === 'teacher' ? '/dashboard/teacher' : actualRole === 'school_admin' ? '/dashboard/schooladmin' : config.dashboard
+      if (actualRole === 'school_admin' || authRole === 'teacher' || authRole === 'student') {
         try {
           const schoolId = data.user.school_id || data.user.schoolId || data.user.id
           if (schoolId) {
@@ -106,9 +109,9 @@ export default function LoginPage() {
             const isHigherEd = HIGHER_ED_TYPES.includes(st)
             const isAce = cm === 'ace'
             if (isHigherEd && !isAce) {
-              target = authRole === 'school_admin'
+              target = actualRole === 'school_admin'
                 ? '/dashboard/tertiary/admin'
-                : authRole === 'teacher'
+                : actualRole === 'teacher'
                   ? '/dashboard/tertiary/lecturer'
                   : '/dashboard/tertiary/student'
             }

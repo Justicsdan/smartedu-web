@@ -1,6 +1,6 @@
 const SUPABASE_URL = (import.meta as any).env.VITE_SUPABASE_URL || 'https://tcjsmkhmfjigutfhjtem.supabase.co'
 const ANON_KEY = (import.meta as any).env.VITE_SUPABASE_ANON_KEY || 'sb_publishable_zWDvjhEldcV8eutnlRypGA_LGpOUhkg'
-const BACKEND_URL = String((import.meta as any).env.VITE_BACKEND_URL || '').replace(/\/$/, '')
+const BACKEND_URL = String((import.meta as any).env.VITE_BACKEND_URL || ((import.meta as any).env.DEV ? 'http://localhost:4000' : '')).replace(/\/$/, '')
 
 export const apiConfig = {
   baseUrl: SUPABASE_URL,

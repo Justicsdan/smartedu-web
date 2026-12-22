@@ -18,18 +18,42 @@ interface Teacher {
   qualification: string | null
   home_address: string | null
   passport_url: string | null
+  office?: string | null
+  school_id?: string | null
+  department_id?: string | null
+  faculty_id?: string | null
 }
 
 const ANON_KEY = apiConfig.anonKey
+
+const Field = ({ label, icon: Icon, value, onChange, placeholder, type = 'text', maxRows }: {
+  label: string; icon: any; value: string; onChange: (v: string) => void; placeholder?: string; type?: string; maxRows?: number
+}) => (
+  <div>
+    <label className="text-[13px] text-gray-600 font-medium">{label}</label>
+    {maxRows ? (
+      <textarea value={value} onChange={(e) => onChange(e.target.value)} rows={maxRows} placeholder={placeholder}
+        className="mt-1 w-full px-3 py-2.5 rounded-lg border border-gray-200 bg-white text-sm text-gray-900 focus:border-[#1A237E] focus:border-2 outline-none" />
+    ) : (
+      <div className="relative mt-1">
+        {Icon && <Icon size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" />}
+        <input type={type} value={value} onChange={(e) => onChange(e.target.value)} placeholder={placeholder}
+          className={'w-full h-11 py-2.5 pr-3 rounded-lg border border-gray-200 bg-white text-sm text-gray-900 focus:border-[#1A237E] focus:border-2 outline-none ' + (Icon ? 'pl-9' : 'pl-3')} />
+      </div>
+    )}
+  </div>
+)
 
 export default function TeacherEditModal({
   teacher,
   onClose,
   onSaved,
+  showOffice,
 }: {
   teacher: Teacher
   onClose: () => void
   onSaved: () => void
+  showOffice?: boolean
 }) {
   const [passportUrl, setPassportUrl] = useState<string>(teacher.passport_url || '')
   const [uploading, setUploading] = useState(false)
@@ -46,7 +70,19 @@ export default function TeacherEditModal({
     department: teacher.department || '',
     qualification: teacher.qualification || '',
     home_address: teacher.home_address || '',
+    office: teacher.office || 'lecturer',
+    department_id: teacher.department_id || '',
+    faculty_id: teacher.faculty_id || '',
   })
+  const [departments, setDepartments] = useState<any[]>([])
+  const [faculties, setFaculties] = useState<any[]>([])
+  useEffect(() => {
+    if (!showOffice || !teacher.school_id) return
+    Promise.all([
+      dbProxy.from('uni_departments').select('*').eq('school_id', teacher.school_id),
+      dbProxy.from('uni_faculties').select('*').eq('school_id', teacher.school_id),
+    ]).then(([d, f]: any[]) => { setDepartments(d.data || []); setFaculties(f.data || []) })
+  }, [showOffice, teacher.school_id])
 
   const setField = (key: string, value: string) => {
     setForm((prev) => ({ ...prev, [key]: value }))
@@ -110,6 +146,7 @@ export default function TeacherEditModal({
         email: form.email.trim() || '',
         phone: form.phone.trim() || '',
         department: form.department.trim() || '',
+        ...(showOffice ? { office: form.office || 'lecturer', department_id: form.department_id || null, faculty_id: form.faculty_id || null } : {}),
         qualification: form.qualification.trim() || '',
         home_address: form.home_address.trim() || '',
       }
@@ -126,23 +163,6 @@ export default function TeacherEditModal({
   const teacherName = [teacher.first_name, teacher.last_name].filter(Boolean).join(' ') || 'Teacher'
   const initials = (teacher.first_name?.[0] || '') + (teacher.last_name?.[0] || '')
 
-  const Field = ({ label, icon: Icon, value, onChange, placeholder, type = 'text', maxRows }: {
-    label: string; icon: any; value: string; onChange: (v: string) => void; placeholder?: string; type?: string; maxRows?: number
-  }) => (
-    <div>
-      <label className="text-[13px] text-gray-600 font-medium">{label}</label>
-      {maxRows ? (
-        <textarea value={value} onChange={(e) => onChange(e.target.value)} rows={maxRows} placeholder={placeholder}
-          className="mt-1 w-full px-3 py-2.5 rounded-lg border border-gray-200 bg-white text-sm text-gray-900 focus:border-[#1A237E] focus:border-2 outline-none" />
-      ) : (
-        <div className="relative mt-1">
-          {Icon && <Icon size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" />}
-          <input type={type} value={value} onChange={(e) => onChange(e.target.value)} placeholder={placeholder}
-            className={'w-full h-11 py-2.5 pr-3 rounded-lg border border-gray-200 bg-white text-sm text-gray-900 focus:border-[#1A237E] focus:border-2 outline-none ' + (Icon ? 'pl-9' : 'pl-3')} />
-        </div>
-      )}
-    </div>
-  )
 
   const SectionHeader = ({ title }: { title: string }) => (
     <div className="text-[11px] font-bold text-gray-400 tracking-wider uppercase mt-5 mb-3">{title}</div>
@@ -220,6 +240,13 @@ export default function TeacherEditModal({
           <div className="mb-3"><Field label="Phone" icon={Phone} value={form.phone} onChange={(v) => setField('phone', v)} placeholder="Phone number" /></div>
 
           <SectionHeader title="Work Information" />
+          {showOffice && (<div className="mb-3"><label className="block text-xs font-semibold text-slate-700 mb-1">Office</label><select value={form.office} onChange={(e) => setField('office', e.target.value)} className="w-full px-3 py-2 rounded-lg border border-slate-200 text-sm bg-white"><option value="lecturer">Lecturer</option><option value="hod">Hod</option><option value="dean">Dean</option><option value="exam_officer">Exam Officer</option><option value="project_supervisor">Project Supervisor</option><option value="admission_officer">Admission Officer</option><option value="records_officer">Records Officer</option><option value="transcript_officer">Transcript Officer</option><option value="bursar">Bursar</option><option value="accountant">Accountant</option><option value="payroll_officer">Payroll Officer</option><option value="student_affairs">Student Affairs</option><option value="hostel_officer">Hostel Officer</option><option value="librarian">Librarian</option><option value="clinic_officer">Clinic Officer</option><option value="ict_officer">Ict Officer</option><option value="admin">Admin</option></select></div>)}
+          {showOffice && (<div className="grid grid-cols-2 gap-3 mb-3">
+            <div><label className="block text-xs font-semibold text-slate-700 mb-1">Department Assignment</label>
+            <select value={form.department_id} onChange={(e) => { const d = departments.find((x: any) => x.id === e.target.value); setForm((prev) => ({ ...prev, department_id: e.target.value, department: d?.name || prev.department, faculty_id: d?.faculty_id || prev.faculty_id })) }} className="w-full px-3 py-2 rounded-lg border border-slate-200 text-sm bg-white"><option value="">Select department</option>{departments.map((d: any) => <option key={d.id} value={d.id}>{d.name}</option>)}</select></div>
+            <div><label className="block text-xs font-semibold text-slate-700 mb-1">Faculty Assignment</label>
+            <select value={form.faculty_id} onChange={(e) => setField('faculty_id', e.target.value)} className="w-full px-3 py-2 rounded-lg border border-slate-200 text-sm bg-white"><option value="">Select faculty</option>{faculties.map((f: any) => <option key={f.id} value={f.id}>{f.name}</option>)}</select></div>
+          </div>)}
           <div className="mb-3"><Field label="Department" icon={Briefcase} value={form.department} onChange={(v) => setField('department', v)} placeholder="Department" /></div>
           <div className="mb-3"><Field label="Qualification" icon={Award} value={form.qualification} onChange={(v) => setField('qualification', v)} placeholder="Qualification" /></div>
           <div className="mb-3"><Field label="Home Address" icon={MapPin} value={form.home_address} onChange={(v) => setField('home_address', v)} placeholder="Residential address" maxRows={2} /></div>

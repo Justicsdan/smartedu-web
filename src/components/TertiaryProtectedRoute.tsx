@@ -29,7 +29,7 @@ export default function TertiaryProtectedRoute({ children, allowedRoles }: Props
       .catch(() => { setSchoolType(''); setChecking(false) })
   }, [user])
 
-  if (!user) return <Navigate to="/login-method" replace />
+  if (!user) return <Navigate to="/" replace />
   if (checking) {
     return (
       <div className="flex items-center justify-center min-h-screen bg-slate-50">
@@ -50,7 +50,7 @@ export default function TertiaryProtectedRoute({ children, allowedRoles }: Props
           ? (isHigherEd ? '/dashboard/tertiary/admin' : '/dashboard/schooladmin')
           : user.role === 'super_admin'
             ? '/dashboard/superadmin'
-            : '/login-method'
+            : '/'
     return <Navigate to={target} replace />
   }
   if (!HIGHER_ED_TYPES.includes(schoolType || '')) {

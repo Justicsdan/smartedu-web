@@ -156,12 +156,30 @@ Deno.serve(async (req: Request) => {
         break;
       }
 
+      case 'staff': {
+        const { data: adminRpc } = await db.rpc('login_school_admin', { p_username: username, p_password: password });
+        const adminSchoolId = extractId(adminRpc);
+        if (adminSchoolId) {
+          const { data: school } = await db.from('schools').select('id, school_code, name, logo_url, motto, location, address, official_phone, official_email, website, principal_signature_url, school_stamp_url, whatsapp, school_type, is_active, subscription_plan, subscription_status').eq('id', adminSchoolId).single();
+          if (school) { user = school; jwtRole = 'school_admin'; jwtSchoolId = school.id as string; jwtUserId = school.id as string; loginTable = 'schools'; loginId = school.id as string; break; }
+        }
+        let { data: staffData } = await db.from('teachers').select('id, school_id, first_name, last_name, staff_id, passport_url, gender, email, phone, department, qualification, is_active, home_address, office, department_id, faculty_id').eq('username', username).eq('password', password).neq('is_active', false).maybeSingle();
+        if (!staffData) {
+          const { data: rpcData } = await db.rpc('login_teacher', { p_username: username, p_password: password });
+          const tid = extractId(rpcData);
+          if (tid) { const r = await db.from('teachers').select('id, school_id, first_name, last_name, staff_id, passport_url, gender, email, phone, department, qualification, is_active, home_address, office, department_id, faculty_id').eq('id', tid).single(); staffData = r.data; }
+        }
+        if (!staffData) { await recordFailedAttempt(rlKey, db); return new Response(JSON.stringify({ error: 'Invalid username or password' }), { status: 401, headers: { ...CORS_HEADERS, 'Content-Type': 'application/json' } }); }
+        user = staffData; jwtRole = 'teacher'; jwtSchoolId = staffData.school_id as string; jwtUserId = staffData.id as string; loginTable = 'teachers'; loginId = staffData.id as string;
+        break;
+      }
+
       case 'teacher': {
         let data: Record<string, unknown> | null = null;
         let directErr: string | null = null;
         const { data: directData, error: directError } = await db
           .from('teachers')
-          .select('id, school_id, first_name, last_name, staff_id, passport_url, gender, email, phone, department, qualification, is_active, home_address')
+          .select('id, school_id, first_name, last_name, staff_id, passport_url, gender, email, phone, department, qualification, is_active, home_address, office, department_id, faculty_id')
           .eq('username', username)
           .eq('password', password)
           .neq('is_active', false)
@@ -179,7 +197,7 @@ Deno.serve(async (req: Request) => {
             if (teacherId) {
               const { data: profile, error: profErr } = await db
                 .from('teachers')
-                .select('id, school_id, first_name, last_name, staff_id, passport_url, gender, email, phone, department, qualification, is_active, home_address')
+                .select('id, school_id, first_name, last_name, staff_id, passport_url, gender, email, phone, department, qualification, is_active, home_address, office, department_id, faculty_id')
                 .eq('id', teacherId)
                 .single();
               if (!profErr && profile) {
@@ -273,7 +291,7 @@ Deno.serve(async (req: Request) => {
 
     const token = await signJWT({ sub: jwtUserId, role: jwtRole, school_id: jwtSchoolId }, jwtSecret, 86400);
 
-    return new Response(JSON.stringify({ token, user }), { status: 200, headers: { ...CORS_HEADERS, 'Content-Type': 'application/json' } });
+    return new Response(JSON.stringify({ token, user: { ...user, role: jwtRole } }), { status: 200, headers: { ...CORS_HEADERS, 'Content-Type': 'application/json' } });
   } catch (err) {
     console.error('Auth error:', err);
     return new Response(JSON.stringify({ error: 'Internal server error', detail: String(err) }), { status: 500, headers: { ...CORS_HEADERS, 'Content-Type': 'application/json' } });

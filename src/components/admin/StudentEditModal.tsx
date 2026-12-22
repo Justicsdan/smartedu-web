@@ -36,6 +36,21 @@ interface SchoolClass {
 
 const ANON_KEY = apiConfig.anonKey
 
+const Field = ({ label, value, onChange, placeholder, type = 'text', maxRows, required }: {
+  label: string; value: string; onChange: (v: string) => void; placeholder?: string; type?: string; maxRows?: number; required?: boolean
+}) => (
+  <div>
+    <label className="text-[13px] text-gray-600 font-medium">{label}{required && <span className="text-red-500"> *</span>}</label>
+    {maxRows ? (
+      <textarea value={value} onChange={(e) => onChange(e.target.value)} rows={maxRows} placeholder={placeholder}
+        className="mt-1 w-full px-3 py-2.5 rounded-lg border border-gray-200 bg-white text-sm text-gray-900 focus:border-[#1A237E] focus:border-2 outline-none" />
+    ) : (
+      <input type={type} value={value} onChange={(e) => onChange(e.target.value)} placeholder={placeholder}
+        className="mt-1 w-full h-11 px-3 py-2.5 rounded-lg border border-gray-200 bg-white text-sm text-gray-900 focus:border-[#1A237E] focus:border-2 outline-none" />
+    )}
+  </div>
+)
+
 export default function StudentEditModal({
   student,
   classes,
@@ -149,20 +164,6 @@ export default function StudentEditModal({
 
   const studentName = [student.first_name, student.middle_name, student.last_name].filter(Boolean).join(' ') || 'Student'
 
-  const Field = ({ label, value, onChange, placeholder, type = 'text', maxRows, required }: {
-    label: string; value: string; onChange: (v: string) => void; placeholder?: string; type?: string; maxRows?: number; required?: boolean
-  }) => (
-    <div>
-      <label className="text-[13px] text-gray-600 font-medium">{label}{required && <span className="text-red-500"> *</span>}</label>
-      {maxRows ? (
-        <textarea value={value} onChange={(e) => onChange(e.target.value)} rows={maxRows} placeholder={placeholder}
-          className="mt-1 w-full px-3 py-2.5 rounded-lg border border-gray-200 bg-white text-sm text-gray-900 focus:border-[#1A237E] focus:border-2 outline-none" />
-      ) : (
-        <input type={type} value={value} onChange={(e) => onChange(e.target.value)} placeholder={placeholder}
-          className="mt-1 w-full h-11 px-3 py-2.5 rounded-lg border border-gray-200 bg-white text-sm text-gray-900 focus:border-[#1A237E] focus:border-2 outline-none" />
-      )}
-    </div>
-  )
 
   const SectionHeader = ({ title, icon: Icon, bg, color }: { title: string; icon: any; bg: string; color: string }) => (
     <div className="flex items-center gap-2.5 mb-3">
