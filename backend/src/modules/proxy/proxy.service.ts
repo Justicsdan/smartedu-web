@@ -53,7 +53,7 @@ const TABLE_COLUMNS: Record<string, string[]> = {
   students: 'id,school_id,class_id,auth_user_id,admission_no,first_name,last_name,middle_name,gender,date_of_birth,school_level,admission_session,admission_mode,class_admission_year,sport_team,club_society,passport_url,parent_phone,parent_name,parent_email,parent_occupation,home_address,pin,password,is_active,graduation_status,last_login,created_at,updated_at,programme_type'.split(','),
   subjects: 'id,school_id,name,code,is_elective,description,created_at,updated_at'.split(','),
   super_admins: 'id,auth_user_id,username,password,name,is_active,last_login,created_at,updated_at'.split(','),
-  teachers: 'id,school_id,auth_user_id,first_name,last_name,gender,email,phone,staff_id,username,password,home_address,department,qualification,passport_url,is_active,last_login,created_at,updated_at,department_id'.split(','),
+  teachers: 'id,school_id,auth_user_id,first_name,last_name,gender,email,phone,staff_id,username,password,home_address,department,qualification,passport_url,is_active,last_login,created_at,updated_at,department_id,office,faculty_id'.split(','),
   term_comments: 'id,school_id,student_id,session_id,term_id,class_id,teacher_comment,principal_comment,conduct,attitude,interest,attendance_remark,created_at,updated_at'.split(','),
   terms: 'id,school_id,session_id,name,is_current,term_start_date,term_end_date,created_at,updated_at'.split(','),
   uni_course_lecturers: 'id,school_id,course_id,lecturer_id,semester_id,assigned_at'.split(','),
@@ -67,10 +67,11 @@ const TABLE_COLUMNS: Record<string, string[]> = {
   uni_profiles: 'id,school_id,student_id,matric_number,faculty,department,current_level,created_at,programme_type,programme_id,entry_mode,department_id'.split(','),
   uni_programmes: 'id,school_id,name,code,award_type,duration_years,max_level,is_active,created_at,updated_at,calendar_type,credit_system,repeat_policy,grading,classification,assessment_weights,department_id,min_credit_units,max_credit_units'.split(','),
   uni_results: 'id,school_id,student_id,course_id,enrollment_id,session_id,semester_id,ca_score,exam_score,total_score,grade,grade_point,quality_points,remark,created_at,recorded_by,is_published,published_at,updated_at,programme_type,assessment_source'.split(','),
+  uni_office_records: 'id,school_id,office,student_name,reference,details,amount,status,meta,created_by,created_at,updated_at'.split(','),
   uni_semesters: 'id,school_id,name,session_name,semester_type,is_current,start_date,end_date,created_at,updated_at,registration_open'.split(','),
 };
 
-const SCHOOL_SCOPED = new Set(['uni_semesters','uni_courses','uni_enrollments','uni_course_lecturers','uni_results','uni_profiles','higher_institution_settings','uni_programmes','uni_faculties','uni_departments','uni_fee_invoices','uni_fee_payments','uni_payment_methods','live_classes','students','teachers','classes','subjects','class_subjects','lesson_plans','scores','assignments','attendance','student_term_summaries','term_comments','student_behavioural_ratings','academic_sessions','terms','school_settings','audit_logs','announcements','complaints','assignment_submissions','score_locks','fee_types','fee_payments','fee_assignments','cbt_exams','cbt_questions','cbt_attempts','ace_pace_scores','ace_term_reports']);
+const SCHOOL_SCOPED = new Set(['uni_semesters','uni_courses','uni_enrollments','uni_course_lecturers','uni_results','uni_profiles','higher_institution_settings','uni_programmes','uni_faculties','uni_departments','uni_fee_invoices','uni_fee_payments','uni_payment_methods','live_classes','students','teachers','classes','subjects','class_subjects','lesson_plans','scores','assignments','attendance','student_term_summaries','term_comments','student_behavioural_ratings','academic_sessions','terms','school_settings','audit_logs','announcements','complaints','assignment_submissions','score_locks','fee_types','fee_payments','fee_assignments','cbt_exams','cbt_questions','cbt_attempts','ace_pace_scores','ace_term_reports','uni_office_records']);
 const STUDENT_OWNED = new Set(['fee_payments','uni_fee_invoices','uni_fee_payments','uni_enrollments','uni_results','uni_profiles','scores','student_term_summaries','term_comments','student_behavioural_ratings','attendance','cbt_attempts','ace_pace_scores','ace_term_reports','fee_assignments','complaints','assignment_submissions']);
 
 const WHITELIST: Record<Role, Record<string, Action[]>> = {
@@ -110,7 +111,7 @@ const WHITELIST: Record<Role, Record<string, Action[]>> = {
     score_locks: ['select','insert','update'], cbt_exams: ['select','insert','update','delete'],
     ace_pace_scores: ['select','insert','update','delete'], ace_term_reports: ['select','insert','update','delete'],
     cbt_questions: ['select','insert','update','delete'], cbt_attempts: ['select','insert','update','delete'],
-    lesson_plans: ['select','insert','update','delete'],
+    lesson_plans: ['select','insert','update','delete'], uni_office_records: ['select','insert','update','delete'],
   },
   teacher: {
     uni_courses: ['select'], uni_semesters: ['select'], uni_programmes: ['select'],
@@ -125,7 +126,11 @@ const WHITELIST: Record<Role, Record<string, Action[]>> = {
     fee_assignments: ['select'], fee_types: ['select'], complaints: ['select','insert'],
     assignment_submissions: ['select','insert'], ace_pace_scores: ['select','insert','update'],
     ace_term_reports: ['select','insert','update'], lesson_plans: ['select','insert','update','delete'],
-    uni_course_lecturers: ['select'],
+    uni_course_lecturers: ['select'], uni_enrollments: ['select'], uni_profiles: ['select'],
+    uni_results: ['select','insert','update'], uni_departments: ['select'], uni_faculties: ['select'],
+    announcements: ['select','insert','update'], teachers: ['select'],
+    uni_fee_invoices: ['select','insert','update'], uni_fee_payments: ['select','insert','update'],
+    uni_office_records: ['select','insert','update'],
   },
   student: {
     uni_fee_invoices: ['select'], uni_payment_methods: ['select'], uni_fee_payments: ['select'],
